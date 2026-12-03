@@ -192,14 +192,14 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   3. **Plano do dia na aba Hoje.** Calendário em fita (Seg a Dom, hoje na cor de destaque, qualquer dia
      selecionável) e o cartão "Seu plano de hoje", com linha do tempo em CSS puro. A montagem do plano é
      uma função pura, `buildDayPlan` em `domain/reviews.ts`.
-     Decisões técnicas: `ScheduledReview` guarda a estabilidade e a dificuldade do momento, então o intervalo
-     seguinte sai sem refazer a conta desde a primeira revisão; o app agenda 3 revisões de uma vez (as mesmas
-     que a prévia mostra), e a nota considerada é sempre "bom" — pedir a nota ao usuário ficaria para uma etapa
-     de extras. Revisão pendente de um dia que passou aparece em **hoje**, marcada como atrasada, para não
-     desaparecer; aula pendente só entra no plano de hoje, porque ela não tem dia marcado. A chave "exigir
-     registro de acertos" é preferência do aparelho (`localStorage`, como o tema), mas também fica gravada em
-     cada registro, como pedido. O `--color-primary` citado no pedido não existe no projeto: o token equivalente
-     é `--accent`, e foi ele que o calendário usa. Questões e revisões entram no backup JSON sem subir o número
-     do formato (arquivo antigo sem essas listas é lido como "nenhuma"). 205 testes.
+- 2026-12-03 — **Decisões técnicas dessas três funcionalidades.** `ScheduledReview` guarda a estabilidade e a
+  dificuldade do momento, então o intervalo seguinte sai sem refazer a conta desde a primeira revisão; o app
+  agenda 3 revisões de uma vez (as mesmas que a prévia mostra), e a nota considerada é sempre "bom" — pedir a
+  nota ao usuário ficaria para uma etapa de extras. Revisão pendente de um dia que passou aparece em **hoje**,
+  marcada como atrasada, para não desaparecer; aula pendente só entra no plano de hoje, porque ela não tem dia
+  marcado. A chave "exigir registro de acertos" é preferência do aparelho (`localStorage`, como o tema), mas
+  também fica gravada em cada registro, como pedido. O `--color-primary` citado no pedido não existe no projeto:
+  o token equivalente é `--accent`, e foi ele que o calendário usa. Questões e revisões entram no backup JSON
+  sem subir o número do formato (arquivo antigo sem essas listas é lido como "nenhuma"). 205 testes.
 - **Próximo passo:** **Etapa 5 — Sincronização (v2.0)**, que precisa do "ok" explícito do Caio para começar.
   Antes dela, a parada obrigatória: o Caio usa a v1.0 no dia a dia.
