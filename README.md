@@ -13,7 +13,7 @@ Em construção. Etapa 1 concluída: matérias e aulas com progresso, guardadas 
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |
 | 0     | Fundação, layout e PWA instalável    | ✅     |
-| 1     | Matérias e aulas, com progresso      | ⏳     |
+| 1     | Matérias e aulas, com progresso      | ✅     |
 | 2     | Cronômetro de estudo                 | ⏳     |
 | 3     | Hoje e estatísticas                  | ⏳     |
 | 4     | Polimento → v1.0                     | ⏳     |
