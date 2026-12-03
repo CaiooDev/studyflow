@@ -8,7 +8,7 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 ## Estado
 
-Em construção. Etapa 0 (fundação) concluída: projeto, layout com as quatro abas e PWA instalável.
+Em construção. Etapa 1 concluída: matérias e aulas com progresso, guardadas no aparelho.
 
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |

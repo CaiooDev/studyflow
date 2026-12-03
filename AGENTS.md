@@ -132,5 +132,13 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 - 2026-12-03 — Hospedagem mudou de Cloudflare **Pages** para **Workers com assets estáticos**: o `public/_redirects`
   foi apagado (no Worker ele dava "Infinite loop detected") e trocado pelo `wrangler.jsonc` com
   `not_found_handling: "single-page-application"`, que é o que faz as rotas internas (`/materias`) abrirem direto.
-- **Próximo passo (depende do Caio):** deploy no Cloudflare Workers
-  e instalar o app no iPhone e no Android. Só depois disso começa a **Etapa 1**.
+- 2026-12-03 — **Etapa 0 fechada**: deploy no Cloudflare Workers no ar e app instalado pelo Caio.
+- 2026-12-03 — **Etapa 1 concluída** (matérias e aulas). Dexie com schema versão 1 (`subjects`, `lessons`),
+  repositórios em `db/` (único lugar que fala com o banco), regras puras em `domain/subjects.ts` com 26 testes.
+  Telas: lista de matérias com anel de progresso, detalhe da matéria com aulas, criar/editar/excluir,
+  adicionar várias aulas numeradas de uma vez, renomear, reordenar com setas e desfazer exclusão.
+  Decisões técnicas: `deletedAt` fica **fora dos índices** (o IndexedDB não indexa `null`), então os excluídos
+  são filtrados em memória; excluir matéria carimba a mesma data nas aulas dela, e é esse carimbo que o
+  "Desfazer" usa para restaurar só o que sumiu junto; reordenar é por setas ↑↓ (arrastar exigiria biblioteca);
+  o aviso de "Desfazer" da matéria viaja pelo estado da navegação, não por estado global.
+- **Próximo passo:** **Etapa 2 — Cronômetro**.
