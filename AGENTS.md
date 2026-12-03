@@ -1,0 +1,124 @@
+# StudyFlow — regras do projeto para agentes de IA
+
+PWA gratuito e open source (licença MIT) para organizar estudos: matérias e aulas com progresso, cronômetro de estudo e estatísticas. Funciona no iPhone e no Android, instalado pela tela inicial, sem lojas de apps.
+
+O dono do projeto é o **Caio**, estudante de Ciência da Computação (UFRPE, 3º período) que está fazendo o CS50. O agente escreve o código; o Caio revisa e pergunta o que não entender.
+
+## Como trabalhar
+
+- **Converse e explique em português do Brasil.** Código, nomes de arquivos, variáveis e mensagens de commit ficam em inglês.
+- **Seguir as etapas na ordem e emendar uma na outra, sem esperar "ok"** (ver "Etapas"). Não adiantar funcionalidades de etapas futuras. Ao terminar cada etapa: rodar lint/test/build, fazer commit, atualizar o "Status", escrever um resumo curto e seguir para a próxima.
+- **Paradas obrigatórias (só estas):**
+  1. Fim da Etapa 0: o Caio instala o app no iPhone e no Android antes de o resto ser construído em cima.
+  2. Qualquer ação que dependa do Caio (criar repositório remoto, `git push`, Cloudflare, Supabase, contas, chaves).
+  3. Fim da Etapa 4 (v1.0 pronta), para o Caio testar no dia a dia.
+  4. Dúvida que mude o comportamento do produto. Detalhe técnico: decidir sozinho e mencionar no resumo.
+- **Não começar a Etapa 5 (sync) sem o "ok" do Caio.**
+- **Explicar decisões técnicas importantes** de forma breve no resumo da etapa, em linguagem simples, com o termo técnico entre parênteses na primeira vez (ex.: "uma função que roda quando a tela muda (_callback_)").
+- **Dependências novas:** só com justificativa e só se não houver alternativa simples. Perguntar antes de adicionar qualquer biblioteca fora da stack abaixo.
+- **Commits pequenos**, um por mudança lógica, com mensagens no formato Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`).
+- **Perguntar antes de:** criar repositório remoto, fazer `git push`, conectar serviços externos (Cloudflare, Supabase) ou apagar arquivos.
+- **Nunca** colocar chaves, tokens ou senhas no código ou no repositório (o repositório é público). Usar `.env` (no `.gitignore`) e manter um `.env.example` sem valores reais.
+- Rodar `npm run lint`, `npm run test` e `npm run build` antes de dizer que uma etapa está pronta.
+- Ao concluir cada etapa, atualizar a seção **"Status"** no fim deste arquivo.
+
+## Decisões já tomadas (não mudar sem perguntar)
+
+| Tema                           | Decisão                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Arquitetura                    | **Local-first**: a interface só lê e grava no IndexedDB do aparelho. A nuvem é só sincronização (v2).                                                              |
+| v1 × v2                        | **v1 100% local** (offline, backup por arquivo JSON). Sincronização só na v2.                                                                                      |
+| Build                          | Vite                                                                                                                                                               |
+| Interface                      | React + TypeScript (modo `strict`)                                                                                                                                 |
+| Rotas                          | React Router                                                                                                                                                       |
+| Banco local                    | IndexedDB via **Dexie.js** (`dexie` + `dexie-react-hooks` / `useLiveQuery`)                                                                                        |
+| PWA                            | `vite-plugin-pwa` (Workbox), com aviso "Nova versão disponível — atualizar"                                                                                        |
+| Estilo                         | **CSS puro** com variáveis (design tokens) + **CSS Modules**. Sem Tailwind, sem biblioteca de componentes.                                                         |
+| Gráficos                       | SVG próprio na v1 (sem biblioteca de gráficos)                                                                                                                     |
+| Testes                         | Vitest para a lógica de domínio                                                                                                                                    |
+| Hospedagem                     | **Cloudflare Pages** conectado ao repositório do GitHub (`CaiooDev`)                                                                                               |
+| Sync + login (v2)              | **Supabase** (Postgres + Auth + RLS). Login por **código OTP de 6 dígitos por e-mail** (não usar magic link: no iPhone ele abre no Safari, fora do app instalado). |
+| Sessão que passa da meia-noite | **Dividir entre os dias** no cálculo das estatísticas (a sessão continua sendo um registro só).                                                                    |
+
+## Estrutura de pastas
+
+```
+src/
+  app/        App.tsx, rotas, layout (barra de abas inferior; barra lateral em telas largas)
+  domain/     tipos e funções puras (progresso, tempo do cronômetro, estatísticas) + testes *.test.ts
+  db/         schema Dexie, migrations, repositórios (único lugar que acessa o banco)
+  features/
+    subjects/ matérias e aulas
+    timer/    cronômetro e histórico de sessões
+    stats/    painel "Hoje" e estatísticas
+    settings/ tema, backup (exportar/importar), como instalar, sobre
+    sync/     (só na v2)
+  ui/         componentes reutilizáveis (Button, Card, ProgressRing, Sheet, EmptyState...)
+  styles/     tokens.css (cores, espaçamentos, raios, fontes, tema claro/escuro), global.css
+public/       ícones do app (192, 512, maskable, apple-touch-icon)
+supabase/     (v2) SQL das tabelas e políticas RLS
+```
+
+- Componentes React não acessam o Dexie direto: usam hooks/repositórios de `db/`.
+- Regras de negócio ficam em `domain/` como funções puras e testadas, sem React.
+
+## Modelo de dados (já preparado para o sync da v2)
+
+Todo registro sincronizável tem:
+
+- `id: string` — UUID gerado no aparelho (`crypto.randomUUID()`). **Nunca** id numérico sequencial.
+- `createdAt`, `updatedAt: number` — epoch em milissegundos.
+- `deletedAt: number | null` — exclusão "mole": marcar, não apagar. As telas filtram `deletedAt === null`.
+
+Entidades:
+
+- `Subject` (matéria): `name`, `color`, `icon?`, `order`, `archivedAt: number | null`
+- `Lesson` (aula): `subjectId`, `title`, `order`, `completedAt: number | null` (null = pendente)
+- `StudySession` (sessão finalizada): `subjectId: string | null`, `segments: { start: number; end: number }[]`, `source: 'timer' | 'manual'`, `note?`
+- `ActiveTimer` (**só local, nunca sincroniza**; registro único): `subjectId`, `segments` já fechados, `currentStart: number | null`, `status: 'running' | 'paused'`
+
+O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas não excluídas), nunca armazenado.
+
+## Cronômetro (regra crítica)
+
+- **Não contar o tempo somando ticks.** No iOS o JavaScript congela em segundo plano.
+- Tempo = soma dos `segments` fechados + (`running` ? `Date.now() - currentStart` : 0).
+- Gravar o estado no IndexedDB a cada iniciar / pausar / retomar / finalizar, para sobreviver a app fechado, tela bloqueada e reinício do aparelho.
+- `setInterval` serve só para redesenhar a tela. Recalcular no evento `visibilitychange`.
+- Sessão aberta há mais de 4 h ao voltar ao app: perguntar se ainda está estudando e permitir corrigir o fim.
+- Estatísticas por dia dividem os `segments` na meia-noite do fuso local.
+
+## Limitações de iOS a respeitar
+
+- Sem prompt automático de instalação: ter a tela "Como instalar" (Safari → Compartilhar → Adicionar à Tela de Início).
+- O app instalado não compartilha armazenamento com o Safari.
+- Chamar `navigator.storage.persist()` e oferecer exportar/importar JSON.
+- `navigator.vibrate` não existe no iOS: feedback de conclusão deve ser visual (animação).
+- Nada roda em segundo plano; notificações ficam fora da v1.
+- Testar sempre em aparelho real (iPhone e tablet Android), não só no navegador do PC.
+
+## Interface
+
+- 4 abas na barra inferior: **Hoje**, **Matérias**, **Cronômetro**, **Estatísticas**. Ajustes por ícone no topo da aba Hoje.
+- Mini-barra do cronômetro visível em todas as abas quando houver sessão ativa.
+- Aparência de app de produtividade, não de painel administrativo: espaçamento generoso, cartões, cores por matéria, hierarquia clara, pouca informação por tela.
+- Tema claro / escuro / seguir o sistema, via variáveis CSS.
+- Respeitar `safe-area-inset-*` (notch do iPhone) e alvos de toque de no mínimo 44 px.
+- Estados vazios com orientação ("Crie sua primeira matéria").
+- Textos da interface em português do Brasil.
+
+## Etapas
+
+| #   | Etapa                                                                                                                                                                                                                                                                                                                | Pronto quando                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 0   | **Fundação**: `git init`, Vite + React + TS, ESLint + Prettier, Vitest, estrutura de pastas, tokens CSS, layout com as 4 abas vazias, manifest + ícones provisórios, `vite-plugin-pwa`, README, LICENSE (MIT), `.gitignore`, `.env.example`. Depois, com o Caio: repositório no GitHub + deploy no Cloudflare Pages. | App instalado no iPhone e no Android abrindo offline                    |
+| 1   | **Matérias e aulas**: schema Dexie, CRUD, progresso automático, adicionar várias aulas de uma vez ("Aula 01" a "Aula N"), reordenar, desfazer exclusão                                                                                                                                                               | Criar, fechar o app, reabrir: tudo lá                                   |
+| 2   | **Cronômetro**: lógica em `domain/` com testes, iniciar/pausar/retomar/finalizar, matéria opcional, histórico, sessão manual, aviso de sessão esquecida                                                                                                                                                              | Bloquear a tela 10 min e voltar com o tempo certo                       |
+| 3   | **Hoje + Estatísticas**: hoje, semana, total, nº de sessões, gráfico dos últimos 7 dias, tempo por matéria                                                                                                                                                                                                           | Números batem com o histórico                                           |
+| 4   | **Polimento → v1.0**: tema claro/escuro, animações, estados vazios, boas-vindas, "Como instalar", exportar/importar JSON, aviso de nova versão, `storage.persist()`                                                                                                                                                  | Outra pessoa instala e usa sem explicação                               |
+| 5   | **Sync → v2.0**: Supabase (tabelas + RLS por `user_id = auth.uid()`), login OTP, push/pull com cursor, _last-write-wins_ por registro, excluir conta, política de privacidade                                                                                                                                        | Criar no Android → aparece no iPhone, inclusive depois de ficar offline |
+| 6   | **Extras**: metas e sequência de dias, arquivar matéria, layout de tablet em duas colunas, Pomodoro, notificações                                                                                                                                                                                                    | Conforme uso real                                                       |
+
+## Status
+
+- 2026-12-03 — Planejamento aprovado. Próximo passo: **Etapa 0**.
