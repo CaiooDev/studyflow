@@ -63,6 +63,13 @@ src/
 public/      ícones e manifest
 ```
 
+## Hospedagem
+
+Cloudflare Workers servindo os arquivos estáticos do `dist/`. A configuração está no
+`wrangler.jsonc`: `not_found_handling: "single-page-application"` faz qualquer rota desconhecida
+devolver o `index.html`, para o React Router assumir a navegação — é o que permite abrir
+`/materias` direto no navegador.
+
 ## Privacidade
 
 A v1 não envia nada para lugar nenhum: os dados ficam só no aparelho. A sincronização opcional

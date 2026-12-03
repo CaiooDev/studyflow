@@ -1,5 +1,5 @@
 # Fim de linha LF em todo lugar, inclusive no Windows: e o que o Prettier
-# espera (endOfLine: "lf") e o que o Cloudflare Pages recebe.
+# espera (endOfLine: "lf") e o que a hospedagem recebe.
 * text=auto eol=lf
 
 # Binarios ficam como estao.
