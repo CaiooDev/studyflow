@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="StudyFlow">
+  <rect width="64" height="64" rx="14" fill="#0f1115" />
+  <g transform="translate(0 1)">
+    <circle cx="19" cy="22" r="5" fill="#7c8cff" />
+    <rect x="28" y="18" width="23" height="8" rx="4" fill="#7c8cff" />
+    <circle cx="19" cy="38" r="5" fill="none" stroke="#f5f6fa" stroke-width="2.5" />
+    <rect x="28" y="34" width="23" height="8" rx="4" fill="#f5f6fa" />
+  </g>
+</svg>
