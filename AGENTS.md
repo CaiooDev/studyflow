@@ -201,5 +201,29 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   também fica gravada em cada registro, como pedido. O `--color-primary` citado no pedido não existe no projeto:
   o token equivalente é `--accent`, e foi ele que o calendário usa. Questões e revisões entram no backup JSON
   sem subir o número do formato (arquivo antigo sem essas listas é lido como "nenhuma"). 205 testes.
-- **Próximo passo:** **Etapa 5 — Sincronização (v2.0)**, que precisa do "ok" explícito do Caio para começar.
-  Antes dela, a parada obrigatória: o Caio usa a v1.0 no dia a dia.
+- 2026-12-03 — **Etapa 5 (sincronização) escrita, esperando o projeto no Supabase.** O Caio deu o "ok"
+  para começar. O que já está pronto: `supabase/schema.sql` (cinco tabelas, RLS por
+  `user_id = auth.uid()`, carimbo `server_updated_at` por _trigger_ e a função `delete_account`),
+  `supabase/README.md` com o passo a passo do painel, `domain/sync.ts` (tradução registro ↔ linha e os
+  marcadores, 24 testes), `domain/records.ts` (os leitores desconfiados que o backup e a sincronização
+  agora dividem), `db/sync.ts` + versão 5 do Dexie (tabela `syncState`, só local), `features/sync/`
+  (cliente HTTP, sessão, motor de push/pull, login por código, cartão em Ajustes) e a página de
+  privacidade. 236 testes.
+  Decisões técnicas: **nenhuma biblioteca nova** — o Supabase é chamado por `fetch` puro (uns 150
+  linhas), porque o app é instalado no celular e o pacote de cliente pesaria mais que o código que
+  ele substitui; se algum dia a renovação de token der dor de cabeça, trocar por `@supabase/supabase-js`
+  é mexer num arquivo só (`features/sync/client.ts`). As datas vão para o Postgres como `bigint` de
+  milissegundos, iguais às do aparelho, para não existir tradução de fuso no caminho. Não há chave
+  estrangeira entre as tabelas de dados: numa sincronização os registros chegam fora de ordem, e uma
+  aula que chegasse antes da matéria derrubaria o envio inteiro. O marcador de recebimento é o carimbo
+  **do servidor** (`server_updated_at`), pedido com 2 s de folga para trás, porque duas gravações podem
+  terminar fora de ordem — receber repetido não custa nada, já que juntar é idempotente. Os marcadores
+  só são gravados no fim de uma sincronização inteira: falhar no meio faz a próxima recomeçar do mesmo
+  ponto. O gatilho automático mora no `AppLayout` (e não no cartão de Ajustes, senão só sincronizaria
+  com aquela tela aberta): ao abrir, ao voltar ao app, quando a internet volta e 5 s depois de uma
+  mudança local. Entrar com uma conta diferente da que já usou o aparelho pede confirmação antes de
+  limpar os dados locais, em vez de misturar os estudos de duas pessoas.
+- **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL, template do
+  e-mail com `{{ .Token }}`, `.env` e as variáveis no Cloudflare). Com isso, testar o caminho completo
+  (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí subir a versão para
+  `2.0.0`.

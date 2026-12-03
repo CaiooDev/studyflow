@@ -11,6 +11,11 @@ guardado no próprio aparelho: o app abre e funciona offline.
 **v1.0**, com três funcionalidades novas em cima dela: registro de questões resolvidas por sessão,
 revisões espaçadas pelo algoritmo FSRS e o plano do dia na aba Hoje.
 
+A **sincronização (Etapa 5)** já está escrita: login por código de 6 dígitos no e-mail, envio e
+recebimento por marcador e _last-write-wins_ por registro. Falta ligar num projeto do Supabase —
+o passo a passo está em [`supabase/README.md`](./supabase/README.md). Sem as variáveis do `.env`,
+o app continua 100% local e a tela de sincronização nem aparece.
+
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |
 | 0     | Fundação, layout e PWA instalável    | ✅     |
@@ -18,7 +23,7 @@ revisões espaçadas pelo algoritmo FSRS e o plano do dia na aba Hoje.
 | 2     | Cronômetro de estudo                 | ✅     |
 | 3     | Hoje e estatísticas                  | ✅     |
 | 4     | Polimento → v1.0                     | ✅     |
-| 5     | Sincronização entre aparelhos → v2.0 | ⏳     |
+| 5     | Sincronização entre aparelhos → v2.0 | 🚧     |
 
 ## Rodando o projeto
 
@@ -53,6 +58,8 @@ não no `npm run dev`.
   do dia e as próximas aulas pendentes.
 - **Tema** claro, escuro ou seguindo o sistema.
 - **Backup** em arquivo JSON: exportar e importar, juntando com o que já existe sem apagar nada.
+- **Sincronização** entre aparelhos (opcional): login por código no e-mail, funciona offline e
+  sobe o que ficou pendente quando a internet volta.
 
 ## Como instalar no celular
 
@@ -65,6 +72,8 @@ não no `npm run dev`.
 - [Vite](https://vite.dev) + React + TypeScript (modo `strict`)
 - [React Router](https://reactrouter.com) para as rotas
 - IndexedDB via [Dexie.js](https://dexie.org) _(a partir da Etapa 1)_
+- [Supabase](https://supabase.com) (Postgres + Auth + RLS) para a sincronização, chamado por
+  `fetch` puro — sem pacote de cliente
 - [vite-plugin-pwa](https://vite-pwa-org.netlify.app) (Workbox) para o modo offline
 - CSS puro com variáveis (design tokens) + CSS Modules — sem Tailwind e sem biblioteca de componentes
 - [Vitest](https://vitest.dev) para a lógica de domínio
@@ -76,7 +85,7 @@ src/
   app/       App, rotas e layout (abas embaixo; barra lateral em telas largas)
   domain/    tipos e funções puras, com testes
   db/        IndexedDB (único lugar que fala com o banco)
-  features/  subjects, timer, stats, reviews, settings
+  features/  subjects, timer, stats, reviews, settings, sync
   ui/        componentes reutilizáveis
   styles/    tokens.css e global.css
 public/      ícones e manifest
