@@ -49,7 +49,8 @@ src/
   db/         schema Dexie, migrations, repositórios (único lugar que acessa o banco)
   features/
     subjects/ matérias e aulas
-    timer/    cronômetro e histórico de sessões
+    timer/    cronômetro, histórico de sessões e questões resolvidas
+    reviews/  agendamento de revisões espaçadas (FSRS)
     stats/    painel "Hoje" e estatísticas
     settings/ tema, backup (exportar/importar), como instalar, sobre
     sync/     (só na v2)
@@ -76,6 +77,8 @@ Entidades:
 - `Lesson` (aula): `subjectId`, `title`, `order`, `completedAt: number | null` (null = pendente)
 - `StudySession` (sessão finalizada): `subjectId: string | null`, `segments: { start: number; end: number }[]`, `source: 'timer' | 'manual'`, `note?`
 - `ActiveTimer` (**só local, nunca sincroniza**; registro único): `subjectId`, `segments` já fechados, `currentStart: number | null`, `status: 'running' | 'paused'`
+- `QuestionLog` (questões resolvidas): `sessionId: string | null`, `subjectId: string | null`, `totalQuestions`, `correctQuestions: number | null`, `isCorrectRequired`
+- `ScheduledReview` (revisão espaçada do FSRS): `subjectId`, `lessonId: string | null`, `title`, `scheduledFor`, `estimatedMinutes`, `status: 'pending' | 'completed' | 'skipped'`, `targetRetention`, `stability`, `difficulty`
 
 O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas não excluídas), nunca armazenado.
 
@@ -176,5 +179,27 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   `domain/backup.ts`, com o arquivo conferido campo por campo antes de chegar perto do banco. O `<Segmented>`
   virou componente de `ui/` e substituiu três seletores parecidos. A animação de entrada das telas usa só
   opacidade: um `transform` ali viraria a referência dos filhos `position: fixed`. 126 testes.
+- 2026-12-03 — **Três funcionalidades pedidas fora da trilha das etapas** (em cima da v1.0, antes da Etapa 5):
+  1. **Questões resolvidas por sessão/matéria.** Regra pura em `domain/stats/questions.ts` (o antigo
+     `domain/stats.ts` virou `domain/stats/index.ts`, por isso os imports agora apontam para a pasta).
+     Entidade `QuestionLog` na versão 3 do Dexie, com `sessionId` indexado. Bloco "Questões resolvidas"
+     (chave de exigir acertos, total, acertos e emblema de aproveitamento) ao finalizar o cronômetro e
+     na sessão manual; tocar numa sessão do histórico corrige o registro.
+  2. **FSRS + agendamento de revisão.** Matemática do FSRS-5 em `domain/fsrs/fsrs.ts` (estabilidade,
+     dificuldade, curva de esquecimento e o intervalo que leva a lembrança até a retenção alvo), sem
+     biblioteca nenhuma e com 32 testes. Entidade `ScheduledReview` na versão 4 do Dexie. A folha
+     "Agendar Revisão Espaçada (FSRS)" aparece ao concluir uma aula ou uma sessão com matéria.
+  3. **Plano do dia na aba Hoje.** Calendário em fita (Seg a Dom, hoje na cor de destaque, qualquer dia
+     selecionável) e o cartão "Seu plano de hoje", com linha do tempo em CSS puro. A montagem do plano é
+     uma função pura, `buildDayPlan` em `domain/reviews.ts`.
+     Decisões técnicas: `ScheduledReview` guarda a estabilidade e a dificuldade do momento, então o intervalo
+     seguinte sai sem refazer a conta desde a primeira revisão; o app agenda 3 revisões de uma vez (as mesmas
+     que a prévia mostra), e a nota considerada é sempre "bom" — pedir a nota ao usuário ficaria para uma etapa
+     de extras. Revisão pendente de um dia que passou aparece em **hoje**, marcada como atrasada, para não
+     desaparecer; aula pendente só entra no plano de hoje, porque ela não tem dia marcado. A chave "exigir
+     registro de acertos" é preferência do aparelho (`localStorage`, como o tema), mas também fica gravada em
+     cada registro, como pedido. O `--color-primary` citado no pedido não existe no projeto: o token equivalente
+     é `--accent`, e foi ele que o calendário usa. Questões e revisões entram no backup JSON sem subir o número
+     do formato (arquivo antigo sem essas listas é lido como "nenhuma"). 205 testes.
 - **Próximo passo:** **Etapa 5 — Sincronização (v2.0)**, que precisa do "ok" explícito do Caio para começar.
   Antes dela, a parada obrigatória: o Caio usa a v1.0 no dia a dia.

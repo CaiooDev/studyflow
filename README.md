@@ -8,8 +8,8 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 ## Estado
 
-**v1.0.** Matérias e aulas com progresso, cronômetro com histórico, painéis Hoje e Estatísticas,
-tema claro/escuro, backup em arquivo e tela "Como instalar".
+**v1.0**, com três funcionalidades novas em cima dela: registro de questões resolvidas por sessão,
+revisões espaçadas pelo algoritmo FSRS e o plano do dia na aba Hoje.
 
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |
@@ -45,6 +45,12 @@ não no `npm run dev`.
   celular não atrapalha.
 - **Hoje e Estatísticas**: tempo do dia, dos últimos 7 dias e total, número de sessões, gráfico da
   semana e tempo por matéria. Sessão que passa da meia-noite conta metade em cada dia.
+- **Questões resolvidas** por sessão: total, acertos e o aproveitamento calculado na hora, com uma
+  chave para exigir o registro de acertos.
+- **Revisões espaçadas (FSRS)**: ao concluir uma aula ou uma sessão, o app oferece agendar as
+  próximas revisões, com retenção alvo de 80% a 95% e prévia das datas.
+- **Plano do dia** na aba Hoje: calendário em fita da semana e uma linha do tempo com as revisões
+  do dia e as próximas aulas pendentes.
 - **Tema** claro, escuro ou seguindo o sistema.
 - **Backup** em arquivo JSON: exportar e importar, juntando com o que já existe sem apagar nada.
 
@@ -70,7 +76,7 @@ src/
   app/       App, rotas e layout (abas embaixo; barra lateral em telas largas)
   domain/    tipos e funções puras, com testes
   db/        IndexedDB (único lugar que fala com o banco)
-  features/  subjects, timer, stats, settings
+  features/  subjects, timer, stats, reviews, settings
   ui/        componentes reutilizáveis
   styles/    tokens.css e global.css
 public/      ícones e manifest
