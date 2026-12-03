@@ -19,6 +19,7 @@ import {
 } from '../../db/timer.ts';
 import { createSession, deleteSession, restoreSession } from '../../db/sessions.ts';
 import { applyQuestions } from '../../db/questions.ts';
+import { scheduleReviews } from '../../db/reviews.ts';
 import { isStaleTimer, timerElapsed } from '../../domain/timer.ts';
 import { sliceByDay } from '../../domain/stats/index.ts';
 import type { DaySlice } from '../../domain/stats/index.ts';
@@ -28,6 +29,7 @@ import { SubjectChips } from './SubjectChips.tsx';
 import { ManualSessionSheet } from './ManualSessionSheet.tsx';
 import { StaleTimerSheet } from './StaleTimerSheet.tsx';
 import { SessionQuestionsSheet } from './SessionQuestionsSheet.tsx';
+import { ScheduleReviewSheet } from '../reviews/ScheduleReviewSheet.tsx';
 import type { QuestionsInitial } from './useQuestions.ts';
 import styles from './TimerPage.module.css';
 
@@ -39,6 +41,12 @@ interface QuestionsTarget {
   intro: string;
   closeLabel: string;
   initial: QuestionsInitial;
+  /**
+   * Materia a oferecer agendamento de revisao quando o painel fechar. Vem
+   * preenchida so ao finalizar uma sessao - corrigir questoes de uma sessao
+   * antiga nao e hora de oferecer revisao nenhuma.
+   */
+  offerReview: { subjectId: string; subjectName: string } | null;
 }
 
 interface DayRow {
@@ -86,6 +94,10 @@ export function TimerPage() {
   const [pendingSubjectId, setPendingSubjectId] = useState<string | null>(null);
   const [addingManual, setAddingManual] = useState(false);
   const [questionsFor, setQuestionsFor] = useState<QuestionsTarget | null>(null);
+  const [reviewFor, setReviewFor] = useState<{ subjectId: string; subjectName: string } | null>(
+    null,
+  );
+  const [notice, setNotice] = useState<string | null>(null);
   const [deletedSessionId, setDeletedSessionId] = useState<string | null>(null);
 
   if (timer === undefined || subjectsWithProgress === undefined || history === undefined) {
@@ -99,6 +111,15 @@ export function TimerPage() {
   const elapsed = timer ? timerElapsed(timer, now) : 0;
   const stale = timer !== null && isStaleTimer(timer, now);
   const days = groupByDay(history);
+
+  /**
+   * Fecha o painel de questoes e, se for o caso, emenda a oferta de agendar as
+   * revisoes daquela materia.
+   */
+  function closeQuestions(target: QuestionsTarget) {
+    setQuestionsFor(null);
+    if (target.offerReview) setReviewFor(target.offerReview);
+  }
 
   function handleSelectSubject(subjectId: string | null) {
     if (timer) void chooseSubject(subjectId);
@@ -169,6 +190,7 @@ export function TimerPage() {
                     intro: `${formatDuration(studied)}${subjectName ? ` de ${subjectName}` : ''}. Resolveu questões?`,
                     closeLabel: 'Agora não',
                     initial: {},
+                    offerReview: subjectId && subjectName ? { subjectId, subjectName } : null,
                   });
                 })();
               }}
@@ -224,6 +246,7 @@ export function TimerPage() {
                             title: 'Questões resolvidas',
                             intro: `${name}, ${formatTimeOfDay(slice.start)} - ${formatTimeOfDay(slice.end)}.`,
                             closeLabel: 'Cancelar',
+                            offerReview: null,
                             initial: questions
                               ? {
                                   total: questions.totalQuestions,
@@ -312,7 +335,7 @@ export function TimerPage() {
           intro={questionsFor.intro}
           initial={questionsFor.initial}
           closeLabel={questionsFor.closeLabel}
-          onClose={() => setQuestionsFor(null)}
+          onClose={() => closeQuestions(questionsFor)}
           onSubmit={({ check, requireCorrect }) => {
             void applyQuestions({
               sessionId: questionsFor.sessionId,
@@ -320,7 +343,32 @@ export function TimerPage() {
               check,
               isCorrectRequired: requireCorrect,
             });
-            setQuestionsFor(null);
+            closeQuestions(questionsFor);
+          }}
+        />
+      ) : null}
+
+      {reviewFor ? (
+        <ScheduleReviewSheet
+          title={reviewFor.subjectName}
+          subjectName={reviewFor.subjectName}
+          onClose={() => setReviewFor(null)}
+          onConfirm={({ targetRetention, estimatedMinutes }) => {
+            void (async () => {
+              const created = await scheduleReviews({
+                subjectId: reviewFor.subjectId,
+                lessonId: null,
+                title: reviewFor.subjectName,
+                estimatedMinutes,
+                targetRetention,
+                from: Date.now(),
+              });
+
+              setNotice(
+                `${created.length} ${created.length === 1 ? 'revisão agendada' : 'revisões agendadas'}.`,
+              );
+            })();
+            setReviewFor(null);
           }}
         />
       ) : null}
@@ -333,6 +381,8 @@ export function TimerPage() {
           onFinishAt={(end) => void finish(end)}
         />
       ) : null}
+
+      {notice ? <Snackbar message={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {deletedSessionId ? (
         <Snackbar

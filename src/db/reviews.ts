@@ -10,7 +10,7 @@ import { db } from './db.ts';
 import { createId, now } from './ids.ts';
 import type { ReviewStatus, ScheduledReview } from '../domain/types.ts';
 import { DEFAULT_RETENTION, planReviews } from '../domain/fsrs/index.ts';
-import { shiftDay, startOfDay } from '../domain/time.ts';
+import { shiftDay } from '../domain/time.ts';
 
 /** Quantas revisoes sao agendadas (e mostradas na previa) de uma vez. */
 export const SCHEDULE_AHEAD = 3;
@@ -82,60 +82,13 @@ export async function completeReview(id: string): Promise<void> {
   await setStatus(id, 'completed');
 }
 
-export async function skipReview(id: string): Promise<void> {
-  await setStatus(id, 'skipped');
-}
-
 /** Volta a revisao para pendente (desfazer). */
 export async function reopenReview(id: string): Promise<void> {
   await setStatus(id, 'pending');
-}
-
-/** Adia a revisao para outro dia. */
-export async function postponeReview(id: string, days: number): Promise<void> {
-  const review = await db.scheduledReviews.get(id);
-  if (!review) return;
-
-  await db.scheduledReviews.update(id, {
-    scheduledFor: shiftDay(review.scheduledFor, days),
-    updatedAt: now(),
-  });
-}
-
-export async function deleteReview(id: string): Promise<void> {
-  const timestamp = now();
-  await db.scheduledReviews.update(id, { deletedAt: timestamp, updatedAt: timestamp });
-}
-
-/** Apaga as revisoes pendentes de uma aula (ela deixou de ser pendente, por exemplo). */
-export async function deletePendingReviewsOfLesson(lessonId: string): Promise<void> {
-  const timestamp = now();
-  const all = await db.scheduledReviews.where('lessonId').equals(lessonId).toArray();
-
-  const changes = all
-    .filter((review) => review.deletedAt === null && review.status === 'pending')
-    .map((review) => ({
-      key: review.id,
-      changes: { deletedAt: timestamp, updatedAt: timestamp },
-    }));
-
-  if (changes.length > 0) await db.scheduledReviews.bulkUpdate(changes);
 }
 
 /** Se a aula ja tem revisao pendente, nao vale oferecer agendamento de novo. */
 export async function hasPendingReviewForLesson(lessonId: string): Promise<boolean> {
   const all = await db.scheduledReviews.where('lessonId').equals(lessonId).toArray();
   return all.some((review) => review.deletedAt === null && review.status === 'pending');
-}
-
-/** Dia (meia-noite) da proxima revisao pendente de uma materia, se houver. */
-export async function nextReviewDay(subjectId: string): Promise<number | null> {
-  const all = await db.scheduledReviews.where('subjectId').equals(subjectId).toArray();
-
-  const days = all
-    .filter((review) => review.deletedAt === null && review.status === 'pending')
-    .map((review) => startOfDay(review.scheduledFor))
-    .sort((a, b) => a - b);
-
-  return days[0] ?? null;
 }

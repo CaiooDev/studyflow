@@ -72,6 +72,19 @@ export function formatDayLabel(ts: number, now: number): string {
   return formatDate(ts);
 }
 
+/**
+ * Dia relativo a hoje, em texto: "hoje", "amanhã", "em 6 dias", "há 2 dias".
+ * Serve para a previa de agendamento e para a lista de tarefas do dia.
+ */
+export function formatRelativeDay(days: number): string {
+  if (days === 0) return 'hoje';
+  if (days === 1) return 'amanhã';
+  if (days === -1) return 'ontem';
+  if (days > 1) return `em ${days} dias`;
+
+  return `há ${Math.abs(days)} dias`;
+}
+
 /** Valor para um <input type="date">: "2026-03-10", no fuso do aparelho. */
 export function toDateInputValue(ts: number): string {
   const date = new Date(ts);

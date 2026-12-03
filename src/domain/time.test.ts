@@ -15,6 +15,7 @@ import {
   shiftDay,
   formatWeekdayShort,
   formatWeekdayLong,
+  formatRelativeDay,
 } from './time.ts';
 
 describe('formatClock', () => {
@@ -144,5 +145,19 @@ describe('dias da semana', () => {
 
   it('escreve o rotulo longo', () => {
     expect(formatWeekdayLong(terca)).toContain('ter');
+  });
+});
+
+describe('formatRelativeDay', () => {
+  it('escreve os dias vizinhos por nome', () => {
+    expect(formatRelativeDay(0)).toBe('hoje');
+    expect(formatRelativeDay(1)).toBe('amanhã');
+    expect(formatRelativeDay(-1)).toBe('ontem');
+  });
+
+  it('conta os dias para frente e para tras', () => {
+    expect(formatRelativeDay(6)).toBe('em 6 dias');
+    expect(formatRelativeDay(16)).toBe('em 16 dias');
+    expect(formatRelativeDay(-3)).toBe('há 3 dias');
   });
 });

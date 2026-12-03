@@ -28,7 +28,9 @@ import {
   restoreLesson,
   toggleLesson,
 } from '../../db/lessons.ts';
+import { hasPendingReviewForLesson, scheduleReviews } from '../../db/reviews.ts';
 import { computeProgress } from '../../domain/subjects.ts';
+import { ScheduleReviewSheet } from '../reviews/ScheduleReviewSheet.tsx';
 import { SubjectFormSheet } from './SubjectFormSheet.tsx';
 import { AddLessonsSheet } from './AddLessonsSheet.tsx';
 import { RenameLessonSheet } from './RenameLessonSheet.tsx';
@@ -47,6 +49,9 @@ export function SubjectDetailPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [deletedLesson, setDeletedLesson] = useState<{ id: string; title: string } | null>(null);
+  /** Aula recem-concluida para a qual se esta oferecendo revisao espacada. */
+  const [reviewFor, setReviewFor] = useState<{ id: string; title: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   /**
    * Retorno visual de "marquei uma aula". O iPhone nao vibra em site nenhum,
@@ -86,7 +91,7 @@ export function SubjectDetailPage() {
 
   const progress = computeProgress(lessons);
 
-  function handleToggle(lesson: { id: string; completedAt: number | null }) {
+  function handleToggle(lesson: { id: string; completedAt: number | null; title: string }) {
     void toggleLesson(lesson.id);
 
     // Desmarcar nao comemora nada.
@@ -99,6 +104,16 @@ export function SubjectDetailPage() {
       lessonId: lesson.id,
       finishedSubject: progress.done + 1 === progress.total,
     });
+
+    /*
+     * Concluir a aula e a hora de agendar as revisoes dela. A oferta nao
+     * aparece se a aula ja tiver revisao pendente - marcar e desmarcar nao
+     * pode virar uma fila de perguntas.
+     */
+    void (async () => {
+      if (await hasPendingReviewForLesson(lesson.id)) return;
+      setReviewFor({ id: lesson.id, title: lesson.title });
+    })();
   }
 
   return (
@@ -339,6 +354,33 @@ export function SubjectDetailPage() {
           </div>
         </Sheet>
       ) : null}
+
+      {reviewFor ? (
+        <ScheduleReviewSheet
+          title={reviewFor.title}
+          subjectName={subject.name}
+          onClose={() => setReviewFor(null)}
+          onConfirm={({ targetRetention, estimatedMinutes }) => {
+            void (async () => {
+              const created = await scheduleReviews({
+                subjectId: subject.id,
+                lessonId: reviewFor.id,
+                title: reviewFor.title,
+                estimatedMinutes,
+                targetRetention,
+                from: Date.now(),
+              });
+
+              setNotice(
+                `${created.length} ${created.length === 1 ? 'revisão agendada' : 'revisões agendadas'} para "${reviewFor.title}".`,
+              );
+            })();
+            setReviewFor(null);
+          }}
+        />
+      ) : null}
+
+      {notice ? <Snackbar message={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {deletedLesson ? (
         <Snackbar
