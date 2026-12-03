@@ -74,7 +74,13 @@ export function BackupCard() {
     void (async () => {
       try {
         const summary = await importBackup(pending.file);
-        const all = [summary.subjects, summary.lessons, summary.sessions, summary.questionLogs];
+        const all = [
+          summary.subjects,
+          summary.lessons,
+          summary.sessions,
+          summary.questionLogs,
+          summary.scheduledReviews,
+        ];
         const added = sum(all, 'added');
         const updated = sum(all, 'updated');
 

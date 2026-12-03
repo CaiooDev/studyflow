@@ -54,6 +54,23 @@ const DADOS: BackupData = {
       deletedAt: null,
     },
   ],
+  scheduledReviews: [
+    {
+      id: 'r1',
+      subjectId: 's1',
+      lessonId: 'l1',
+      title: 'Aula 01',
+      scheduledFor: 5000,
+      estimatedMinutes: 20,
+      status: 'pending',
+      targetRetention: 0.9,
+      stability: 3.173,
+      difficulty: 5.28,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    },
+  ],
 };
 
 describe('buildBackup', () => {
@@ -246,5 +263,47 @@ describe('parseBackup com questoes', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.parsed.file.data.questionLogs).toEqual([log]);
+  });
+});
+
+describe('parseBackup com revisoes agendadas', () => {
+  function file(data: unknown) {
+    return JSON.stringify({ app: 'studyflow', format: 1, exportedAt: 1, appVersion: '1', data });
+  }
+
+  it('le a revisao agendada', () => {
+    const result = parseBackup(file(DADOS));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.scheduledReviews).toEqual(DADOS.scheduledReviews);
+  });
+
+  it('joga fora revisao sem materia, com status estranho ou sem data', () => {
+    const review = DADOS.scheduledReviews[0];
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        scheduledReviews: [
+          { ...review, subjectId: '' },
+          { ...review, status: 'talvez' },
+          { ...review, scheduledFor: null },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.scheduledReviews).toEqual([]);
+    expect(result.parsed.skipped).toBe(3);
+  });
+
+  it('aceita revisao sem aula ligada', () => {
+    const review = { ...DADOS.scheduledReviews[0], lessonId: null };
+    const result = parseBackup(file({ ...DADOS, scheduledReviews: [review] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.scheduledReviews).toEqual([review]);
   });
 });

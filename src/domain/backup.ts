@@ -11,6 +11,8 @@
 import type {
   Lesson,
   QuestionLog,
+  ReviewStatus,
+  ScheduledReview,
   StudySession,
   Segment,
   Subject,
@@ -32,6 +34,8 @@ export interface BackupData {
    * certo, por isso o numero do formato nao precisou subir.
    */
   questionLogs: QuestionLog[];
+  /** Revisoes espacadas. Tambem chegou depois do formato 1. */
+  scheduledReviews: ScheduledReview[];
 }
 
 export interface BackupFile {
@@ -215,6 +219,43 @@ function asQuestionLog(value: unknown): QuestionLog | null {
   };
 }
 
+function asReviewStatus(value: unknown): ReviewStatus | null {
+  return value === 'pending' || value === 'completed' || value === 'skipped' ? value : null;
+}
+
+function asScheduledReview(value: unknown): ScheduledReview | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const subjectId = asText(value.subjectId);
+  const title = asText(value.title);
+  const scheduledFor = asNumber(value.scheduledFor);
+  const estimatedMinutes = asNumber(value.estimatedMinutes);
+  const status = asReviewStatus(value.status);
+  const targetRetention = asNumber(value.targetRetention);
+  const stability = asNumber(value.stability);
+  const difficulty = asNumber(value.difficulty);
+  const lessonId = optionalText(value.lessonId);
+
+  if (!base || subjectId === null || subjectId === '' || title === null) return null;
+  if (scheduledFor === null || estimatedMinutes === null || status === null) return null;
+  if (targetRetention === null || stability === null || difficulty === null) return null;
+  if (lessonId === undefined) return null;
+
+  return {
+    ...base,
+    subjectId,
+    lessonId,
+    title,
+    scheduledFor,
+    estimatedMinutes,
+    status,
+    targetRetention,
+    stability,
+    difficulty,
+  };
+}
+
 export interface BackupParsed {
   file: BackupFile;
   /** Registros jogados fora por estarem fora do formato. */
@@ -266,6 +307,7 @@ export function parseBackup(text: string): BackupParseResult {
   const lessons = readList(raw.data.lessons, asLesson);
   const sessions = readList(raw.data.sessions, asSession);
   const questionLogs = readList(raw.data.questionLogs, asQuestionLog);
+  const scheduledReviews = readList(raw.data.scheduledReviews, asScheduledReview);
 
   return {
     ok: true,
@@ -280,9 +322,15 @@ export function parseBackup(text: string): BackupParseResult {
           lessons: lessons.items,
           sessions: sessions.items,
           questionLogs: questionLogs.items,
+          scheduledReviews: scheduledReviews.items,
         },
       },
-      skipped: subjects.skipped + lessons.skipped + sessions.skipped + questionLogs.skipped,
+      skipped:
+        subjects.skipped +
+        lessons.skipped +
+        sessions.skipped +
+        questionLogs.skipped +
+        scheduledReviews.skipped,
     },
   };
 }

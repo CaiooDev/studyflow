@@ -85,6 +85,33 @@ export interface QuestionLog extends SyncableRecord {
   isCorrectRequired: boolean;
 }
 
+/** Em que pe esta uma revisao agendada. */
+export type ReviewStatus = 'pending' | 'completed' | 'skipped';
+
+/**
+ * Revisao espacada agendada pelo FSRS. Vai para a nuvem na v2.
+ *
+ * `stability` e `difficulty` sao os dois numeros do FSRS no momento em que a
+ * revisao foi agendada (ver `domain/fsrs`): e com eles que o intervalo seguinte
+ * e calculado, sem precisar refazer a conta desde a primeira revisao.
+ */
+export interface ScheduledReview extends SyncableRecord {
+  subjectId: string;
+  /** Aula que deu origem a revisao, quando houver. */
+  lessonId: string | null;
+  /** O que revisar, ja escrito para a tela (ex.: "Aula 03"). */
+  title: string;
+  /** Meia-noite do dia marcado, epoch em milissegundos. */
+  scheduledFor: number;
+  /** Quanto tempo a pessoa reservou para cada revisao. */
+  estimatedMinutes: number;
+  status: ReviewStatus;
+  /** Retencao alvo escolhida: 0.8, 0.85, 0.9 ou 0.95. */
+  targetRetention: number;
+  stability: number;
+  difficulty: number;
+}
+
 /** Id fixo do cronometro em andamento: so existe um por aparelho. */
 export const ACTIVE_TIMER_ID = 'active';
 

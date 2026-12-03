@@ -1,5 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { ActiveTimer, Lesson, QuestionLog, StudySession, Subject } from '../domain/types.ts';
+import type {
+  ActiveTimer,
+  Lesson,
+  QuestionLog,
+  ScheduledReview,
+  StudySession,
+  Subject,
+} from '../domain/types.ts';
 
 /**
  * Banco local (IndexedDB) do StudyFlow.
@@ -14,6 +21,7 @@ export class StudyFlowDatabase extends Dexie {
   lessons!: EntityTable<Lesson, 'id'>;
   sessions!: EntityTable<StudySession, 'id'>;
   questionLogs!: EntityTable<QuestionLog, 'id'>;
+  scheduledReviews!: EntityTable<ScheduledReview, 'id'>;
   /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
   activeTimer!: EntityTable<ActiveTimer, 'id'>;
 
@@ -45,6 +53,17 @@ export class StudyFlowDatabase extends Dexie {
      */
     this.version(3).stores({
       questionLogs: 'id, sessionId, subjectId, updatedAt',
+    });
+
+    /*
+     * Versao 4: revisoes espacadas agendadas pelo FSRS. O indice composto
+     * [status+scheduledFor] e o que a aba Hoje usa para pegar so as revisoes
+     * pendentes de um dia. `lessonId` e opcional, e o IndexedDB nao indexa
+     * null: por esse indice passam apenas as revisoes que vieram de uma aula.
+     */
+    this.version(4).stores({
+      scheduledReviews:
+        'id, subjectId, lessonId, scheduledFor, status, updatedAt, [status+scheduledFor]',
     });
   }
 }
