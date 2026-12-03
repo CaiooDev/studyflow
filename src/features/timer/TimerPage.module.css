@@ -147,11 +147,6 @@
   border-radius: var(--radius-md);
 }
 
-.sessionInfo {
-  flex: 1;
-  min-width: 0;
-}
-
 .sessionSubject {
   overflow: hidden;
   font-size: var(--text-sm);
@@ -224,4 +219,21 @@
 .sheetError {
   color: var(--danger);
   font-size: var(--text-sm);
+}
+
+/* A area de informacoes da sessao e um botao: abre o registro de questoes. */
+.sessionInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: left;
+}
+
+.sessionQuestions {
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
 }

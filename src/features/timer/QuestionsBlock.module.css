@@ -1,0 +1,60 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.hint {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.fields {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.fields > * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Campo dentro do cartao: o fundo do cartao ja e afundado, entao o campo sobe. */
+.card input {
+  background-color: var(--surface);
+}
+
+.badge {
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--accent-soft);
+  border-radius: var(--radius-full);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  animation: badgeIn var(--duration-base) var(--ease-out);
+}
+
+@keyframes badgeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    animation: none;
+  }
+}

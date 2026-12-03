@@ -13,6 +13,9 @@ import {
   toTimeInputValue,
 } from '../../domain/time.ts';
 import { validateManualSession } from '../../domain/timer.ts';
+import type { QuestionsCheck } from '../../domain/stats/questions.ts';
+import { QuestionsBlock } from './QuestionsBlock.tsx';
+import { useQuestions } from './useQuestions.ts';
 import styles from './TimerPage.module.css';
 
 interface ManualSessionSheetProps {
@@ -20,7 +23,12 @@ interface ManualSessionSheetProps {
   /** Materia ja escolhida na tela, se houver. */
   initialSubjectId: string | null;
   onClose: () => void;
-  onSubmit: (values: { subjectId: string | null; start: number; end: number }) => void;
+  onSubmit: (values: {
+    subjectId: string | null;
+    start: number;
+    end: number;
+    questions: { check: QuestionsCheck; requireCorrect: boolean };
+  }) => void;
 }
 
 /** Painel de registrar uma sessao que aconteceu fora do cronometro. */
@@ -38,6 +46,7 @@ export function ManualSessionSheet({
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState(() => toTimeInputValue(now));
   const [error, setError] = useState<string | null>(null);
+  const questions = useQuestions();
 
   const start = fromDateTimeInput(date, startTime);
   const rawEnd = fromDateTimeInput(date, endTime);
@@ -61,7 +70,18 @@ export function ManualSessionSheet({
       return;
     }
 
-    onSubmit({ subjectId, start, end });
+    // As questoes sao parte do mesmo registro: erro ali tambem barra o salvar.
+    if (questions.check.status === 'error') {
+      questions.reveal();
+      return;
+    }
+
+    onSubmit({
+      subjectId,
+      start,
+      end,
+      questions: { check: questions.check, requireCorrect: questions.requireCorrect },
+    });
   }
 
   return (
@@ -109,6 +129,8 @@ export function ManualSessionSheet({
             {crossesMidnight ? ', terminando no dia seguinte' : ''}.
           </p>
         ) : null}
+
+        <QuestionsBlock questions={questions} />
 
         <div className={styles.sheetActions}>
           <Button variant="ghost" onClick={onClose}>

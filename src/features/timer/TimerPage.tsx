@@ -18,14 +18,28 @@ import {
   startTimer,
 } from '../../db/timer.ts';
 import { createSession, deleteSession, restoreSession } from '../../db/sessions.ts';
+import { applyQuestions } from '../../db/questions.ts';
 import { isStaleTimer, timerElapsed } from '../../domain/timer.ts';
 import { sliceByDay } from '../../domain/stats/index.ts';
 import type { DaySlice } from '../../domain/stats/index.ts';
 import { formatClock, formatDayLabel, formatDuration, formatTimeOfDay } from '../../domain/time.ts';
+import { accuracyRate, formatAccuracy } from '../../domain/stats/questions.ts';
 import { SubjectChips } from './SubjectChips.tsx';
 import { ManualSessionSheet } from './ManualSessionSheet.tsx';
 import { StaleTimerSheet } from './StaleTimerSheet.tsx';
+import { SessionQuestionsSheet } from './SessionQuestionsSheet.tsx';
+import type { QuestionsInitial } from './useQuestions.ts';
 import styles from './TimerPage.module.css';
+
+/** Sessao cujas questoes estao sendo registradas no painel. */
+interface QuestionsTarget {
+  sessionId: string;
+  subjectId: string | null;
+  title: string;
+  intro: string;
+  closeLabel: string;
+  initial: QuestionsInitial;
+}
 
 interface DayRow {
   entry: SessionWithSubject;
@@ -71,6 +85,7 @@ export function TimerPage() {
   // Materia escolhida antes de a sessao comecar.
   const [pendingSubjectId, setPendingSubjectId] = useState<string | null>(null);
   const [addingManual, setAddingManual] = useState(false);
+  const [questionsFor, setQuestionsFor] = useState<QuestionsTarget | null>(null);
   const [deletedSessionId, setDeletedSessionId] = useState<string | null>(null);
 
   if (timer === undefined || subjectsWithProgress === undefined || history === undefined) {
@@ -132,8 +147,30 @@ export function TimerPage() {
               variant="primary"
               onClick={() => {
                 // Sessao sem tempo nenhum some sem virar historico.
-                if (elapsed < 1000) void discard();
-                else void finish();
+                if (elapsed < 1000) {
+                  void discard();
+                  return;
+                }
+
+                // O tempo e a materia sao lidos agora: depois do finish() o
+                // cronometro nao existe mais.
+                const studied = elapsed;
+                const subjectId = selectedSubjectId;
+                const subjectName = selectedSubject?.name ?? null;
+
+                void (async () => {
+                  const sessionId = await finish();
+                  if (!sessionId) return;
+
+                  setQuestionsFor({
+                    sessionId,
+                    subjectId,
+                    title: 'Sessão salva',
+                    intro: `${formatDuration(studied)}${subjectName ? ` de ${subjectName}` : ''}. Resolveu questões?`,
+                    closeLabel: 'Agora não',
+                    initial: {},
+                  });
+                })();
               }}
             >
               Finalizar
@@ -161,7 +198,12 @@ export function TimerPage() {
               </div>
 
               <ul className={styles.dayGroup}>
-                {entries.map(({ entry: { session, subject }, slice }) => {
+                {entries.map(({ entry: { session, subject, questions }, slice }) => {
+                  const rate = questions
+                    ? accuracyRate(questions.correctQuestions, questions.totalQuestions)
+                    : null;
+                  const name = subject ? subject.name : 'Sem matéria';
+
                   return (
                     <li key={`${session.id}-${slice.day}`} className={styles.session}>
                       <span
@@ -171,15 +213,45 @@ export function TimerPage() {
                         }
                         aria-hidden="true"
                       />
-                      <div className={styles.sessionInfo}>
-                        <div className={styles.sessionSubject}>
-                          {subject ? subject.name : 'Sem matéria'}
-                        </div>
-                        <div className={styles.sessionTime}>
+                      <button
+                        type="button"
+                        className={styles.sessionInfo}
+                        aria-label={`Questões de ${name}, ${formatTimeOfDay(slice.start)}`}
+                        onClick={() =>
+                          setQuestionsFor({
+                            sessionId: session.id,
+                            subjectId: session.subjectId,
+                            title: 'Questões resolvidas',
+                            intro: `${name}, ${formatTimeOfDay(slice.start)} - ${formatTimeOfDay(slice.end)}.`,
+                            closeLabel: 'Cancelar',
+                            initial: questions
+                              ? {
+                                  total: questions.totalQuestions,
+                                  correct: questions.correctQuestions,
+                                  requireCorrect: questions.isCorrectRequired,
+                                }
+                              : {},
+                          })
+                        }
+                      >
+                        <span className={styles.sessionSubject}>{name}</span>
+                        <span className={styles.sessionTime}>
                           {`${formatTimeOfDay(slice.start)} - ${formatTimeOfDay(slice.end)}`}
                           {session.source === 'manual' ? ' - registrada à mão' : ''}
-                        </div>
-                      </div>
+                        </span>
+                        {questions ? (
+                          <span className={styles.sessionQuestions}>
+                            {questions.totalQuestions}{' '}
+                            {questions.totalQuestions === 1 ? 'questão' : 'questões'}
+                            {questions.correctQuestions === null
+                              ? ''
+                              : ` - ${questions.correctQuestions} ${
+                                  questions.correctQuestions === 1 ? 'acerto' : 'acertos'
+                                }`}
+                            {rate === null ? '' : ` - ${formatAccuracy(rate)}`}
+                          </span>
+                        ) : null}
+                      </button>
                       <span className={styles.sessionDuration}>{formatDuration(slice.ms)}</span>
                       <button
                         type="button"
@@ -212,13 +284,43 @@ export function TimerPage() {
           subjects={subjects}
           initialSubjectId={selectedSubjectId}
           onClose={() => setAddingManual(false)}
-          onSubmit={({ subjectId, start, end }) => {
-            void createSession({
-              subjectId,
-              segments: [{ start, end }],
-              source: 'manual',
-            });
+          onSubmit={({ subjectId, start, end, questions }) => {
+            void (async () => {
+              const sessionId = await createSession({
+                subjectId,
+                segments: [{ start, end }],
+                source: 'manual',
+              });
+
+              if (sessionId) {
+                await applyQuestions({
+                  sessionId,
+                  subjectId,
+                  check: questions.check,
+                  isCorrectRequired: questions.requireCorrect,
+                });
+              }
+            })();
             setAddingManual(false);
+          }}
+        />
+      ) : null}
+
+      {questionsFor ? (
+        <SessionQuestionsSheet
+          title={questionsFor.title}
+          intro={questionsFor.intro}
+          initial={questionsFor.initial}
+          closeLabel={questionsFor.closeLabel}
+          onClose={() => setQuestionsFor(null)}
+          onSubmit={({ check, requireCorrect }) => {
+            void applyQuestions({
+              sessionId: questionsFor.sessionId,
+              subjectId: questionsFor.subjectId,
+              check,
+              isCorrectRequired: requireCorrect,
+            });
+            setQuestionsFor(null);
           }}
         />
       ) : null}

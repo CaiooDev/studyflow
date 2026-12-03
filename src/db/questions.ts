@@ -8,6 +8,7 @@
 import { db } from './db.ts';
 import { createId, now } from './ids.ts';
 import type { QuestionLog } from '../domain/types.ts';
+import type { QuestionsCheck } from '../domain/stats/questions.ts';
 
 /** Registros ativos de questoes. */
 export async function listQuestionLogs(): Promise<QuestionLog[]> {
@@ -77,4 +78,29 @@ export async function deleteQuestionLog(id: string): Promise<void> {
 export async function deleteQuestionLogBySession(sessionId: string): Promise<void> {
   const existing = await getQuestionLogBySession(sessionId);
   if (existing) await deleteQuestionLog(existing.id);
+}
+
+/**
+ * Grava o que a tela conferiu. Campos vazios (`empty`) apagam o registro que
+ * houvesse: e assim que se desfaz um registro de questoes sem um botao so para
+ * isso.
+ */
+export async function applyQuestions(input: {
+  sessionId: string;
+  subjectId: string | null;
+  check: QuestionsCheck;
+  isCorrectRequired: boolean;
+}): Promise<void> {
+  if (input.check.status === 'ok') {
+    await saveQuestionLog({
+      sessionId: input.sessionId,
+      subjectId: input.subjectId,
+      totalQuestions: input.check.total,
+      correctQuestions: input.check.correct,
+      isCorrectRequired: input.isCorrectRequired,
+    });
+    return;
+  }
+
+  if (input.check.status === 'empty') await deleteQuestionLogBySession(input.sessionId);
 }

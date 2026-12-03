@@ -1,0 +1,73 @@
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--tap-target);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.description {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+/* O botao e maior que a chave: o alvo de toque nao pode ser so o desenho. */
+.button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 60px;
+  height: var(--tap-target);
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  width: 46px;
+  height: 28px;
+  padding: 3px;
+  background-color: var(--border-strong);
+  border-radius: var(--radius-full);
+  transition: background-color var(--duration-base) var(--ease-out);
+}
+
+.trackOn {
+  background-color: var(--accent);
+}
+
+.thumb {
+  width: 22px;
+  height: 22px;
+  background-color: #fff;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.trackOn .thumb {
+  transform: translateX(18px);
+}
+
+.button:focus-visible .track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .thumb {
+    transition: none;
+  }
+}
