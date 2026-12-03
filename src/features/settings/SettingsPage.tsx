@@ -8,6 +8,7 @@ import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { APP_VERSION } from '../../app/version.ts';
 import { useTheme } from '../../app/useTheme.ts';
 import { THEME_OPTIONS } from '../../app/theme.ts';
+import { SyncCard } from '../sync/SyncCard.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { StorageCard } from './StorageCard.tsx';
 import { WelcomeSheet } from './WelcomeSheet.tsx';
@@ -35,11 +36,20 @@ export function SettingsPage() {
         </p>
       </Card>
 
+      <SyncCard />
+
       <BackupCard />
 
       <StorageCard />
 
       <Card title="Ajuda">
+        <Link to="/privacidade" className={styles.link}>
+          <span>
+            <span className={styles.linkTitle}>Privacidade</span>
+            <span className={styles.linkHint}>O que é guardado e onde</span>
+          </span>
+          <ChevronRightIcon />
+        </Link>
         <Link to="/instalar" className={styles.link}>
           <span>
             <span className={styles.linkTitle}>Como instalar</span>
@@ -54,8 +64,8 @@ export function SettingsPage() {
 
       <Card title="Sobre">
         <p className={styles.text}>
-          O StudyFlow é gratuito e de código aberto. Os dados ficam só no seu aparelho: nada é
-          enviado para a internet.
+          O StudyFlow é gratuito e de código aberto. Os dados ficam no seu aparelho: nada sai dele
+          enquanto você não entrar com seu e-mail para sincronizar.
         </p>
         <div className={styles.list}>
           <div className={styles.row}>

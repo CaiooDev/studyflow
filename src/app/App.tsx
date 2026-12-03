@@ -8,6 +8,7 @@ import { TimerPage } from '../features/timer/TimerPage.tsx';
 import { StatsPage } from '../features/stats/StatsPage.tsx';
 import { SettingsPage } from '../features/settings/SettingsPage.tsx';
 import { InstallPage } from '../features/settings/InstallPage.tsx';
+import { PrivacyPage } from '../features/settings/PrivacyPage.tsx';
 
 export function App() {
   return (
@@ -21,6 +22,7 @@ export function App() {
           <Route path="/estatisticas" element={<StatsPage />} />
           <Route path="/ajustes" element={<SettingsPage />} />
           <Route path="/instalar" element={<InstallPage />} />
+          <Route path="/privacidade" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

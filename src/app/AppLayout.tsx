@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { TABS } from './navigation.tsx';
 import { SettingsIcon, SparkIcon } from '../ui/icons.tsx';
 import { MiniTimer } from '../features/timer/MiniTimer.tsx';
+import { useAutoSync } from '../features/sync/useSync.ts';
 import styles from './AppLayout.module.css';
 
 /**
@@ -9,6 +10,9 @@ import styles from './AppLayout.module.css';
  * em telas largas. O conteudo de cada aba entra no <Outlet />.
  */
 export function AppLayout() {
+  // Sincroniza atras, em qualquer aba. Sem login configurado, nao faz nada.
+  useAutoSync();
+
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>

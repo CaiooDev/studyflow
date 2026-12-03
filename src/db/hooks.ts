@@ -5,6 +5,8 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
+import { collectOutgoing, countRecords, getSyncState } from './sync.ts';
+import type { SyncState } from '../domain/types.ts';
 import type {
   ActiveTimer,
   Lesson,
@@ -142,6 +144,25 @@ export function usePlanData(): PlanData | undefined {
       subjects,
       lessons: subjects.flatMap((subject) => activeInOrder(lessonsBySubject.get(subject.id) ?? [])),
     };
+  }, []);
+}
+
+export interface SyncInfo {
+  state: SyncState;
+  /** Quantos registros ainda nao subiram. */
+  pending: number;
+}
+
+/**
+ * Estado da sincronizacao, sempre em dia: a consulta le as cinco tabelas de
+ * dados, entao qualquer gravacao local refaz a conta de "quanto falta subir".
+ */
+export function useSyncInfo(): SyncInfo | undefined {
+  return useLiveQuery(async () => {
+    const state = await getSyncState();
+    const pending = countRecords(await collectOutgoing(state.pushCursor));
+
+    return { state, pending };
   }, []);
 }
 
