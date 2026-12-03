@@ -5,6 +5,7 @@ import {
   dayTotal,
   lastDaysRange,
   segmentOverlap,
+  sliceByDay,
   totalBetween,
   totalEver,
   totalsBySubject,
@@ -175,5 +176,136 @@ describe('totalsBySubject', () => {
 
   it('nao lista materia sem tempo no periodo', () => {
     expect(totalsBySubject(sessoes, shiftDay(DIA, -1), DIA)).toEqual([]);
+  });
+});
+
+describe('sliceByDay', () => {
+  it('devolve um pedaco so para sessao que cabe no dia', () => {
+    const slices = sliceByDay(session(at(DIA, 9), at(DIA, 10, 30)));
+
+    expect(slices).toHaveLength(1);
+    expect(slices[0]).toEqual({
+      day: DIA,
+      start: at(DIA, 9),
+      end: at(DIA, 10, 30),
+      ms: HOUR_MS + 30 * MINUTE_MS,
+    });
+  });
+
+  it('divide na meia-noite, cortando os horarios na virada', () => {
+    const amanha = shiftDay(DIA, 1);
+    const slices = sliceByDay(session(at(DIA, 23, 30), at(amanha, 0, 30)));
+
+    expect(slices).toHaveLength(2);
+    expect(slices[0]).toEqual({
+      day: DIA,
+      start: at(DIA, 23, 30),
+      end: amanha,
+      ms: 30 * MINUTE_MS,
+    });
+    expect(slices[1]).toEqual({
+      day: amanha,
+      start: amanha,
+      end: at(amanha, 0, 30),
+      ms: 30 * MINUTE_MS,
+    });
+  });
+
+  it('nao cria pedaco vazio quando a sessao termina na meia-noite', () => {
+    const slices = sliceByDay(session(at(DIA, 23), shiftDay(DIA, 1)));
+
+    expect(slices).toHaveLength(1);
+    expect(slices[0]?.day).toBe(DIA);
+  });
+
+  it('pula os dias em que a sessao nao teve nenhum trecho', () => {
+    // Pausa longa: um trecho hoje e outro depois de amanha.
+    const slices = sliceByDay({
+      segments: [
+        { start: at(DIA, 9), end: at(DIA, 10) },
+        { start: at(shiftDay(DIA, 2), 9), end: at(shiftDay(DIA, 2), 10) },
+      ],
+    });
+
+    expect(slices.map((slice) => slice.day)).toEqual([DIA, shiftDay(DIA, 2)]);
+  });
+
+  it('soma o mesmo que a sessao inteira', () => {
+    const sessao = session(at(DIA, 22), at(shiftDay(DIA, 1), 2));
+    const soma = sliceByDay(sessao).reduce((total, slice) => total + slice.ms, 0);
+
+    expect(soma).toBe(totalEver([sessao]));
+  });
+
+  it('devolve lista vazia para sessao sem trecho', () => {
+    expect(sliceByDay({ segments: [] })).toEqual([]);
+  });
+});
+
+describe('historico e estatisticas contam o mesmo', () => {
+  /**
+   * Gerador simples e previsivel (sem Math.random, para o teste nunca mudar de
+   * resultado entre execucoes).
+   */
+  function pseudoRandom(seed: number): () => number {
+    let state = seed;
+    return () => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+  }
+
+  /** Sessoes espalhadas por 20 dias, varias atravessando a meia-noite. */
+  function fakeSessions() {
+    const random = pseudoRandom(7);
+    const sessions = [];
+
+    for (let index = 0; index < 60; index += 1) {
+      // De ontem para tras: assim nenhuma sessao gerada passa do fim de hoje,
+      // que e onde as janelas das estatisticas terminam.
+      const day = shiftDay(DIA, -1 - Math.floor(random() * 19));
+      const startHour = Math.floor(random() * 24);
+      const minutes = 5 + Math.floor(random() * 300);
+      const start = at(day, startHour) + Math.floor(random() * 60) * MINUTE_MS;
+
+      sessions.push({
+        subjectId: index % 3 === 0 ? null : `materia-${index % 3}`,
+        segments: [{ start, end: start + minutes * MINUTE_MS }],
+      });
+    }
+
+    return sessions;
+  }
+
+  const sessions = fakeSessions();
+
+  it('o total de cada dia no historico e o mesmo do grafico', () => {
+    // Historico: cada sessao dividida por dia, somada dia a dia.
+    const historyByDay = new Map<number, number>();
+    for (const session of sessions) {
+      for (const slice of sliceByDay(session)) {
+        historyByDay.set(slice.day, (historyByDay.get(slice.day) ?? 0) + slice.ms);
+      }
+    }
+
+    // Estatisticas: a janela de cada dia dos ultimos 30.
+    for (const { day, ms } of dailyTotals(sessions, HOJE, 30)) {
+      expect(ms).toBe(historyByDay.get(day) ?? 0);
+    }
+  });
+
+  it('a soma dos dias e o tempo total, sem perder nem repetir nada', () => {
+    const porDia = dailyTotals(sessions, HOJE, 60).reduce((total, dia) => total + dia.ms, 0);
+    expect(porDia).toBe(totalEver(sessions));
+  });
+
+  it('a soma das materias e o tempo total do periodo', () => {
+    const { from, to } = lastDaysRange(HOJE, 30);
+    const porMateria = totalsBySubject(sessions, from, to).reduce(
+      (total, item) => total + item.ms,
+      0,
+    );
+
+    expect(porMateria).toBe(totalBetween(sessions, from, to));
   });
 });

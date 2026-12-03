@@ -18,34 +18,45 @@ import {
   startTimer,
 } from '../../db/timer.ts';
 import { createSession, deleteSession, restoreSession } from '../../db/sessions.ts';
-import { isStaleTimer, sessionDuration, sessionRange, timerElapsed } from '../../domain/timer.ts';
-import {
-  formatClock,
-  formatDayLabel,
-  formatDuration,
-  formatTimeOfDay,
-  startOfDay,
-} from '../../domain/time.ts';
+import { isStaleTimer, timerElapsed } from '../../domain/timer.ts';
+import { sliceByDay } from '../../domain/stats.ts';
+import type { DaySlice } from '../../domain/stats.ts';
+import { formatClock, formatDayLabel, formatDuration, formatTimeOfDay } from '../../domain/time.ts';
 import { SubjectChips } from './SubjectChips.tsx';
 import { ManualSessionSheet } from './ManualSessionSheet.tsx';
 import { StaleTimerSheet } from './StaleTimerSheet.tsx';
 import styles from './TimerPage.module.css';
 
-/** Sessoes agrupadas por dia, da mais recente para a mais antiga. */
-function groupByDay(entries: readonly SessionWithSubject[]) {
-  const groups = new Map<number, SessionWithSubject[]>();
+interface DayRow {
+  entry: SessionWithSubject;
+  /** O pedaco da sessao que caiu nesse dia. */
+  slice: DaySlice;
+}
+
+/**
+ * Sessoes agrupadas por dia, da mais recente para a mais antiga.
+ *
+ * A sessao e dividida na meia-noite (`sliceByDay`), entao uma que atravessou a
+ * virada aparece nos dois dias, com o tempo de cada um. E o que faz o total do
+ * dia aqui bater com o das estatisticas.
+ */
+function groupByDay(entries: readonly SessionWithSubject[]): [number, DayRow[]][] {
+  const groups = new Map<number, DayRow[]>();
 
   for (const entry of entries) {
-    const range = sessionRange(entry.session);
-    if (!range) continue;
-
-    const day = startOfDay(range.end);
-    const list = groups.get(day);
-    if (list) list.push(entry);
-    else groups.set(day, [entry]);
+    for (const slice of sliceByDay(entry.session)) {
+      const list = groups.get(slice.day);
+      if (list) list.push({ entry, slice });
+      else groups.set(slice.day, [{ entry, slice }]);
+    }
   }
 
-  return [...groups.entries()].sort(([a], [b]) => b - a);
+  return [...groups.entries()]
+    .map(([day, rows]): [number, DayRow[]] => [
+      day,
+      [...rows].sort((a, b) => b.slice.start - a.slice.start),
+    ])
+    .sort(([a], [b]) => b - a);
 }
 
 export function TimerPage() {
@@ -140,7 +151,7 @@ export function TimerPage() {
 
       {days.length > 0 ? (
         days.map(([day, entries]) => {
-          const total = entries.reduce((sum, entry) => sum + sessionDuration(entry.session), 0);
+          const total = entries.reduce((sum, row) => sum + row.slice.ms, 0);
 
           return (
             <section key={day} className={styles.dayGroup}>
@@ -150,11 +161,9 @@ export function TimerPage() {
               </div>
 
               <ul className={styles.dayGroup}>
-                {entries.map(({ session, subject }) => {
-                  const range = sessionRange(session);
-
+                {entries.map(({ entry: { session, subject }, slice }) => {
                   return (
-                    <li key={session.id} className={styles.session}>
+                    <li key={`${session.id}-${slice.day}`} className={styles.session}>
                       <span
                         className={styles.dot}
                         style={
@@ -167,15 +176,11 @@ export function TimerPage() {
                           {subject ? subject.name : 'Sem materia'}
                         </div>
                         <div className={styles.sessionTime}>
-                          {range
-                            ? `${formatTimeOfDay(range.start)} - ${formatTimeOfDay(range.end)}`
-                            : ''}
+                          {`${formatTimeOfDay(slice.start)} - ${formatTimeOfDay(slice.end)}`}
                           {session.source === 'manual' ? ' - registrada a mao' : ''}
                         </div>
                       </div>
-                      <span className={styles.sessionDuration}>
-                        {formatDuration(sessionDuration(session))}
-                      </span>
+                      <span className={styles.sessionDuration}>{formatDuration(slice.ms)}</span>
                       <button
                         type="button"
                         className={styles.sessionDelete}

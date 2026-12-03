@@ -10,7 +10,7 @@
  */
 import type { Segment } from './types.ts';
 import { shiftDay, startOfDay } from './time.ts';
-import { segmentsDuration } from './timer.ts';
+import { normalizeSegments, segmentsDuration } from './timer.ts';
 
 /** Qualquer coisa com trechos: uma sessao salva ou o cronometro em andamento. */
 export interface HasSegments {
@@ -115,4 +115,48 @@ export function totalsBySubject(
   return [...bySubject.entries()]
     .map(([subjectId, ms]) => ({ subjectId, ms, ratio: total > 0 ? ms / total : 0 }))
     .sort((a, b) => b.ms - a.ms);
+}
+
+export interface DaySlice {
+  /** Meia-noite do dia, no fuso do aparelho. */
+  day: number;
+  /** Comeco e fim do pedaco que caiu nesse dia. */
+  start: number;
+  end: number;
+  ms: number;
+}
+
+/**
+ * Divide uma sessao nos dias que ela toca, do mais antigo para o mais novo.
+ *
+ * E o que faz o historico e as estatisticas contarem a mesma coisa: uma sessao
+ * das 23:30 a 00:30 aparece como meia hora em cada dia, em vez de uma hora
+ * inteira no dia em que terminou.
+ */
+export function sliceByDay(session: HasSegments): DaySlice[] {
+  const segments = normalizeSegments(session.segments);
+  const first = segments[0];
+  const last = segments[segments.length - 1];
+  if (!first || !last) return [];
+
+  const slices: DaySlice[] = [];
+  // Fim exatamente na meia-noite pertence ao dia que acabou, nao ao seguinte.
+  const lastDay = startOfDay(last.end - 1);
+
+  for (let day = startOfDay(first.start); day <= lastDay; day = shiftDay(day, 1)) {
+    const next = shiftDay(day, 1);
+    const inDay = segments.filter((segment) => segmentOverlap(segment, day, next) > 0);
+    const firstInDay = inDay[0];
+    const lastInDay = inDay[inDay.length - 1];
+    if (!firstInDay || !lastInDay) continue;
+
+    slices.push({
+      day,
+      start: Math.max(firstInDay.start, day),
+      end: Math.min(lastInDay.end, next),
+      ms: totalBetween([session], day, next),
+    });
+  }
+
+  return slices;
 }
