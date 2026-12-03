@@ -1,0 +1,8 @@
+# Fim de linha LF em todo lugar, inclusive no Windows: e o que o Prettier
+# espera (endOfLine: "lf") e o que o Cloudflare Pages recebe.
+* text=auto eol=lf
+
+# Binarios ficam como estao.
+*.png binary
+*.ico binary
+*.woff2 binary
