@@ -19,8 +19,8 @@ import {
 } from '../../db/timer.ts';
 import { createSession, deleteSession, restoreSession } from '../../db/sessions.ts';
 import { isStaleTimer, timerElapsed } from '../../domain/timer.ts';
-import { sliceByDay } from '../../domain/stats.ts';
-import type { DaySlice } from '../../domain/stats.ts';
+import { sliceByDay } from '../../domain/stats/index.ts';
+import type { DaySlice } from '../../domain/stats/index.ts';
 import { formatClock, formatDayLabel, formatDuration, formatTimeOfDay } from '../../domain/time.ts';
 import { SubjectChips } from './SubjectChips.tsx';
 import { ManualSessionSheet } from './ManualSessionSheet.tsx';

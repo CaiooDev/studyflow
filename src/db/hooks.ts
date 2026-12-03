@@ -5,7 +5,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
-import type { ActiveTimer, Lesson, StudySession, Subject } from '../domain/types.ts';
+import type { ActiveTimer, Lesson, QuestionLog, StudySession, Subject } from '../domain/types.ts';
 import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import { sortByNewest } from './sessions.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
@@ -64,17 +64,25 @@ export interface SessionWithSubject {
   session: StudySession;
   /** null quando a sessao nao tem materia, ou a materia foi excluida. */
   subject: Subject | null;
+  /** null quando a sessao nao tem questoes registradas. */
+  questions: QuestionLog | null;
 }
 
 /** Historico de sessoes, da mais recente para a mais antiga, com a materia. */
 export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
   return useLiveQuery(async () => {
-    const [allSessions, allSubjects] = await Promise.all([
+    const [allSessions, allSubjects, allLogs] = await Promise.all([
       db.sessions.toArray(),
       db.subjects.toArray(),
+      db.questionLogs.toArray(),
     ]);
 
     const subjectsById = new Map(allSubjects.map((subject) => [subject.id, subject]));
+
+    const logsBySession = new Map<string, QuestionLog>();
+    for (const log of allLogs) {
+      if (log.deletedAt === null && log.sessionId) logsBySession.set(log.sessionId, log);
+    }
 
     return sortByNewest(allSessions.filter((session) => session.deletedAt === null)).map(
       (session) => {
@@ -82,6 +90,7 @@ export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
         return {
           session,
           subject: subject && subject.deletedAt === null ? subject : null,
+          questions: logsBySession.get(session.id) ?? null,
         };
       },
     );

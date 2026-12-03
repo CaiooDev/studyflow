@@ -8,9 +8,9 @@
  * dentro de uma janela [inicio, fim), e um trecho que atravessa a virada entra
  * em parte num dia e em parte no outro.
  */
-import type { Segment } from './types.ts';
-import { shiftDay, startOfDay } from './time.ts';
-import { normalizeSegments, segmentsDuration } from './timer.ts';
+import type { Segment } from '../types.ts';
+import { shiftDay, startOfDay } from '../time.ts';
+import { normalizeSegments, segmentsDuration } from '../timer.ts';
 
 /** Qualquer coisa com trechos: uma sessao salva ou o cronometro em andamento. */
 export interface HasSegments {

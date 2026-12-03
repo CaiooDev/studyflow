@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { ActiveTimer, Lesson, StudySession, Subject } from '../domain/types.ts';
+import type { ActiveTimer, Lesson, QuestionLog, StudySession, Subject } from '../domain/types.ts';
 
 /**
  * Banco local (IndexedDB) do StudyFlow.
@@ -13,6 +13,7 @@ export class StudyFlowDatabase extends Dexie {
   subjects!: EntityTable<Subject, 'id'>;
   lessons!: EntityTable<Lesson, 'id'>;
   sessions!: EntityTable<StudySession, 'id'>;
+  questionLogs!: EntityTable<QuestionLog, 'id'>;
   /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
   activeTimer!: EntityTable<ActiveTimer, 'id'>;
 
@@ -35,6 +36,15 @@ export class StudyFlowDatabase extends Dexie {
     this.version(2).stores({
       sessions: 'id, subjectId, updatedAt',
       activeTimer: 'id',
+    });
+
+    /*
+     * Versao 3: questoes resolvidas. O registro aponta para a sessao, entao
+     * `sessionId` e indexado - e por ele que a tela acha o registro de uma
+     * sessao do historico sem varrer a tabela inteira.
+     */
+    this.version(3).stores({
+      questionLogs: 'id, sessionId, subjectId, updatedAt',
     });
   }
 }

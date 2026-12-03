@@ -41,6 +41,19 @@ const DADOS: BackupData = {
       deletedAt: null,
     },
   ],
+  questionLogs: [
+    {
+      id: 'q1',
+      sessionId: 'x1',
+      subjectId: 's1',
+      totalQuestions: 20,
+      correctQuestions: 17,
+      isCorrectRequired: true,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    },
+  ],
 };
 
 describe('buildBackup', () => {
@@ -181,5 +194,57 @@ describe('mergeRecords', () => {
     const result = mergeRecords([subject('local', 10)], [subject('do-arquivo', 10)]);
 
     expect(result.changed.map((item) => item.id)).toEqual(['do-arquivo']);
+  });
+});
+
+describe('parseBackup com questoes', () => {
+  function file(data: unknown) {
+    return JSON.stringify({ app: 'studyflow', format: 1, exportedAt: 1, appVersion: '1', data });
+  }
+
+  it('le o registro de questoes', () => {
+    const result = parseBackup(file(DADOS));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.questionLogs).toEqual(DADOS.questionLogs);
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('entende arquivo antigo, sem a lista de questoes, como nenhuma questao', () => {
+    const result = parseBackup(file({ subjects: DADOS.subjects, lessons: [], sessions: [] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.questionLogs).toEqual([]);
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('joga fora registro com acertos acima do total ou campo estragado', () => {
+    const log = DADOS.questionLogs[0];
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        questionLogs: [
+          { ...log, correctQuestions: 30 },
+          { ...log, totalQuestions: -2 },
+          { ...log, sessionId: 7 },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.questionLogs).toEqual([]);
+    expect(result.parsed.skipped).toBe(3);
+  });
+
+  it('aceita registro solto, sem sessao e sem materia', () => {
+    const log = { ...DADOS.questionLogs[0], sessionId: null, subjectId: null };
+    const result = parseBackup(file({ ...DADOS, questionLogs: [log] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.questionLogs).toEqual([log]);
   });
 });

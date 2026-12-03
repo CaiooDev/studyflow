@@ -8,7 +8,14 @@
  * E a mesma regra que a sincronizacao da v2 vai usar, entao ela ja nasce aqui,
  * pura e testada.
  */
-import type { Lesson, StudySession, Segment, Subject, SyncableRecord } from './types.ts';
+import type {
+  Lesson,
+  QuestionLog,
+  StudySession,
+  Segment,
+  Subject,
+  SyncableRecord,
+} from './types.ts';
 
 export const BACKUP_APP = 'studyflow';
 
@@ -19,6 +26,12 @@ export interface BackupData {
   subjects: Subject[];
   lessons: Lesson[];
   sessions: StudySession[];
+  /**
+   * Questoes resolvidas. Chegou depois do formato 1, entao um arquivo antigo
+   * simplesmente nao tem essa lista - e ler isso como "nenhuma questao" esta
+   * certo, por isso o numero do formato nao precisou subir.
+   */
+  questionLogs: QuestionLog[];
 }
 
 export interface BackupFile {
@@ -71,6 +84,16 @@ function asStamp(value: unknown): number | null | undefined {
   if (value === null) return null;
   const number = asNumber(value);
   return number === null ? undefined : number;
+}
+
+/**
+ * Texto, null quando ausente, ou `undefined` quando veio algo que nao e texto
+ * (arquivo estragado). Serve para os campos opcionais que apontam para outro
+ * registro, como `sessionId` e `subjectId`.
+ */
+function optionalText(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return null;
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** Campos que todo registro sincronizavel tem. */
@@ -165,6 +188,33 @@ function asSession(value: unknown): StudySession | null {
   };
 }
 
+function asQuestionLog(value: unknown): QuestionLog | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const totalQuestions = asNumber(value.totalQuestions);
+  const correctQuestions = asStamp(value.correctQuestions);
+
+  if (!base || totalQuestions === null || totalQuestions < 0) return null;
+  if (correctQuestions === undefined) return null;
+  if (correctQuestions !== null && correctQuestions > totalQuestions) return null;
+
+  // Sessao e materia sao opcionais, mas um valor que exista e nao seja texto
+  // significa arquivo estragado: melhor jogar o registro fora.
+  const sessionId = optionalText(value.sessionId);
+  const subjectId = optionalText(value.subjectId);
+  if (sessionId === undefined || subjectId === undefined) return null;
+
+  return {
+    ...base,
+    sessionId,
+    subjectId,
+    totalQuestions,
+    correctQuestions,
+    isCorrectRequired: value.isCorrectRequired === true,
+  };
+}
+
 export interface BackupParsed {
   file: BackupFile;
   /** Registros jogados fora por estarem fora do formato. */
@@ -215,6 +265,7 @@ export function parseBackup(text: string): BackupParseResult {
   const subjects = readList(raw.data.subjects, asSubject);
   const lessons = readList(raw.data.lessons, asLesson);
   const sessions = readList(raw.data.sessions, asSession);
+  const questionLogs = readList(raw.data.questionLogs, asQuestionLog);
 
   return {
     ok: true,
@@ -228,9 +279,10 @@ export function parseBackup(text: string): BackupParseResult {
           subjects: subjects.items,
           lessons: lessons.items,
           sessions: sessions.items,
+          questionLogs: questionLogs.items,
         },
       },
-      skipped: subjects.skipped + lessons.skipped + sessions.skipped,
+      skipped: subjects.skipped + lessons.skipped + sessions.skipped + questionLogs.skipped,
     },
   };
 }

@@ -1,4 +1,4 @@
-import type { DayTotal } from '../../domain/stats.ts';
+import type { DayTotal } from '../../domain/stats/index.ts';
 import {
   formatDate,
   formatDuration,

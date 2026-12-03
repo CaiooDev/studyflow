@@ -14,7 +14,7 @@ import {
   totalBetween,
   totalEver,
   totalsBySubject,
-} from '../../domain/stats.ts';
+} from '../../domain/stats/index.ts';
 import {
   formatDate,
   formatDayLabel,

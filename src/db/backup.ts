@@ -11,14 +11,15 @@ import type { BackupFile } from '../domain/backup.ts';
  * O cronometro em andamento fica fora - ele e so daquele aparelho.
  */
 export async function exportBackup(): Promise<BackupFile> {
-  const [subjects, lessons, sessions] = await Promise.all([
+  const [subjects, lessons, sessions, questionLogs] = await Promise.all([
     db.subjects.toArray(),
     db.lessons.toArray(),
     db.sessions.toArray(),
+    db.questionLogs.toArray(),
   ]);
 
   return buildBackup(
-    { subjects, lessons, sessions },
+    { subjects, lessons, sessions, questionLogs },
     { exportedAt: now(), appVersion: APP_VERSION },
   );
 }
@@ -32,6 +33,7 @@ export interface ImportSummary {
   subjects: ImportCount;
   lessons: ImportCount;
   sessions: ImportCount;
+  questionLogs: ImportCount;
 }
 
 /**
@@ -40,26 +42,30 @@ export interface ImportSummary {
  * que foi alterado por ultimo.
  */
 export async function importBackup(file: BackupFile): Promise<ImportSummary> {
-  return db.transaction('rw', db.subjects, db.lessons, db.sessions, async () => {
-    const [subjects, lessons, sessions] = await Promise.all([
+  return db.transaction('rw', db.subjects, db.lessons, db.sessions, db.questionLogs, async () => {
+    const [subjects, lessons, sessions, questionLogs] = await Promise.all([
       db.subjects.toArray(),
       db.lessons.toArray(),
       db.sessions.toArray(),
+      db.questionLogs.toArray(),
     ]);
 
     const mergedSubjects = mergeRecords(subjects, file.data.subjects);
     const mergedLessons = mergeRecords(lessons, file.data.lessons);
     const mergedSessions = mergeRecords(sessions, file.data.sessions);
+    const mergedQuestions = mergeRecords(questionLogs, file.data.questionLogs);
 
     // Grava so o que mudou, numa transacao: ou entra tudo, ou nada.
     if (mergedSubjects.changed.length > 0) await db.subjects.bulkPut(mergedSubjects.changed);
     if (mergedLessons.changed.length > 0) await db.lessons.bulkPut(mergedLessons.changed);
     if (mergedSessions.changed.length > 0) await db.sessions.bulkPut(mergedSessions.changed);
+    if (mergedQuestions.changed.length > 0) await db.questionLogs.bulkPut(mergedQuestions.changed);
 
     return {
       subjects: { added: mergedSubjects.added, updated: mergedSubjects.updated },
       lessons: { added: mergedLessons.added, updated: mergedLessons.updated },
       sessions: { added: mergedSessions.added, updated: mergedSessions.updated },
+      questionLogs: { added: mergedQuestions.added, updated: mergedQuestions.updated },
     };
   });
 }

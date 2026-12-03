@@ -9,8 +9,8 @@ import {
   totalBetween,
   totalEver,
   totalsBySubject,
-} from './stats.ts';
-import { HOUR_MS, MINUTE_MS, shiftDay, startOfDay } from './time.ts';
+} from './index.ts';
+import { HOUR_MS, MINUTE_MS, shiftDay, startOfDay } from '../time.ts';
 
 /** Datas montadas no fuso do aparelho, para os testes passarem em qualquer lugar. */
 const HOJE = new Date(2026, 2, 10, 15, 0).getTime();

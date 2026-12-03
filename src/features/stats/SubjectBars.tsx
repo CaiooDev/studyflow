@@ -1,4 +1,4 @@
-import type { SubjectTotal } from '../../domain/stats.ts';
+import type { SubjectTotal } from '../../domain/stats/index.ts';
 import type { Subject } from '../../domain/types.ts';
 import { formatDuration } from '../../domain/time.ts';
 import styles from './SubjectBars.module.css';

@@ -64,6 +64,27 @@ export interface StudySession extends SyncableRecord {
   note?: string;
 }
 
+/**
+ * Questoes resolvidas num estudo. Vai para a nuvem na v2.
+ *
+ * Fica num registro separado da sessao de proposito: a sessao guarda tempo, e
+ * este registro guarda desempenho. Assim uma sessao antiga pode ganhar (ou
+ * perder) o registro de questoes sem que o historico de tempo seja mexido, e a
+ * sincronizacao da v2 trata os dois como registros independentes.
+ */
+export interface QuestionLog extends SyncableRecord {
+  /** Sessao a que o registro pertence. null = registro solto de uma materia. */
+  sessionId: string | null;
+  /** null = estudo sem materia escolhida. */
+  subjectId: string | null;
+  /** Quantas questoes foram resolvidas. Nunca negativo. */
+  totalQuestions: number;
+  /** null = a pessoa nao informou os acertos (o campo estava opcional). */
+  correctQuestions: number | null;
+  /** Se a chave "exigir registro de acertos" estava ligada ao gravar. */
+  isCorrectRequired: boolean;
+}
+
 /** Id fixo do cronometro em andamento: so existe um por aparelho. */
 export const ACTIVE_TIMER_ID = 'active';
 
