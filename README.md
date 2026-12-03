@@ -8,8 +8,8 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 ## Estado
 
-Em construção. Etapa 3 concluída: matérias e aulas com progresso, cronômetro de estudo com histórico,
-e os painéis Hoje e Estatísticas.
+**v1.0.** Matérias e aulas com progresso, cronômetro com histórico, painéis Hoje e Estatísticas,
+tema claro/escuro, backup em arquivo e tela "Como instalar".
 
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |
@@ -17,7 +17,7 @@ e os painéis Hoje e Estatísticas.
 | 1     | Matérias e aulas, com progresso      | ✅     |
 | 2     | Cronômetro de estudo                 | ✅     |
 | 3     | Hoje e estatísticas                  | ✅     |
-| 4     | Polimento → v1.0                     | ⏳     |
+| 4     | Polimento → v1.0                     | ✅     |
 | 5     | Sincronização entre aparelhos → v2.0 | ⏳     |
 
 ## Rodando o projeto
@@ -35,6 +35,18 @@ npm run test     # Vitest
 
 O service worker (o arquivo que guarda o app para abrir offline) só roda no `build` + `preview`,
 não no `npm run dev`.
+
+## O que o app faz
+
+- **Matérias e aulas** com progresso calculado automaticamente. Adicione "Aula 01" até "Aula N" de
+  uma vez, renomeie, reordene e desfaça exclusões.
+- **Cronômetro** com pausar e retomar, matéria opcional, histórico por dia e registro de sessões
+  feitas longe do app. O tempo sai de instantes gravados, não de contagem na tela: bloquear o
+  celular não atrapalha.
+- **Hoje e Estatísticas**: tempo do dia, dos últimos 7 dias e total, número de sessões, gráfico da
+  semana e tempo por matéria. Sessão que passa da meia-noite conta metade em cada dia.
+- **Tema** claro, escuro ou seguindo o sistema.
+- **Backup** em arquivo JSON: exportar e importar, juntando com o que já existe sem apagar nada.
 
 ## Como instalar no celular
 

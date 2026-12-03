@@ -163,4 +163,18 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   fica guardado como `null` = hoje, para a tela não ficar presa no dia anterior se o app passar a virada aberto.
   `shiftDay` anda pelo calendário em vez de somar 24 h, por causa de horário de verão.
   Pendência anotada: os textos da interface estão sem acentos (vêm da Etapa 0) — acertar no polimento.
-- **Próximo passo:** **Etapa 4 — Polimento → v1.0** (termina em parada obrigatória: o Caio usa no dia a dia).
+- 2026-12-03 — **Etapa 4 concluída** (polimento → **v1.0**, `package.json` em `1.0.0`). Acentuação de toda a
+  interface (os comentários do código seguem sem acento, de propósito); tema claro / escuro / do sistema;
+  boas-vindas na primeira abertura; tela "Como instalar"; backup em arquivo JSON (exportar e importar);
+  `navigator.storage.persist()` com o estado visível em Ajustes; animações e retorno visual de conclusão.
+  Decisões técnicas: o tema é aplicado por um script pequeno no `index.html` **antes da primeira pintura**,
+  senão quem usa o tema escuro veria um piscar claro a cada abertura; as preferências (tema, boas-vindas vistas)
+  ficam no `localStorage`, não no IndexedDB, porque são do aparelho e precisam de leitura síncrona — e toda
+  leitura/gravação está dentro de `try`, porque no modo privado do Safari o `localStorage` existe mas falha.
+  Importar **junta** em vez de substituir: nada é apagado, e quando o mesmo registro está nos dois lados vale o
+  `updatedAt` mais novo (_last-write-wins_) — é a mesma regra que a Etapa 5 vai usar, já pura e testada em
+  `domain/backup.ts`, com o arquivo conferido campo por campo antes de chegar perto do banco. O `<Segmented>`
+  virou componente de `ui/` e substituiu três seletores parecidos. A animação de entrada das telas usa só
+  opacidade: um `transform` ali viraria a referência dos filhos `position: fixed`. 126 testes.
+- **Próximo passo:** **Etapa 5 — Sincronização (v2.0)**, que precisa do "ok" explícito do Caio para começar.
+  Antes dela, a parada obrigatória: o Caio usa a v1.0 no dia a dia.
