@@ -1,0 +1,25 @@
+.button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.button:hover {
+  background-color: var(--surface-sunken);
+  color: var(--text);
+}
+
+.button:active {
+  transform: scale(0.94);
+}
+
+.button svg {
+  width: 22px;
+  height: 22px;
+}
