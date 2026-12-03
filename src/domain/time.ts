@@ -110,3 +110,26 @@ export function fromDateTimeInput(dateValue: string, timeValue: string): number 
 
   return Number.isNaN(result.getTime()) ? null : result.getTime();
 }
+
+/**
+ * Meia-noite do dia que fica `days` dias depois do dia de `ts` (ou antes, com
+ * numero negativo). Anda de dia em dia pelo calendario, nao somando 24 h, para
+ * nao tropecar em horario de verao.
+ */
+export function shiftDay(ts: number, days: number): number {
+  const date = new Date(startOfDay(ts));
+  date.setDate(date.getDate() + days);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** Dia da semana curto e minusculo, para rotulos de grafico: "seg", "ter". */
+export function formatWeekdayShort(ts: number): string {
+  const text = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(ts);
+  return text.replace('.', '').toLowerCase();
+}
+
+/** Dia da semana por extenso: "terca-feira". */
+export function formatWeekdayLong(ts: number): string {
+  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(ts);
+}

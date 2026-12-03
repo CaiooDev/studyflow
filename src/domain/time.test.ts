@@ -12,6 +12,9 @@ import {
   toDateInputValue,
   toTimeInputValue,
   fromDateTimeInput,
+  shiftDay,
+  formatWeekdayShort,
+  formatWeekdayLong,
 } from './time.ts';
 
 describe('formatClock', () => {
@@ -102,5 +105,44 @@ describe('valores de campos de data e hora', () => {
     expect(fromDateTimeInput('', '14:05')).toBeNull();
     expect(fromDateTimeInput('2026-03-10', '')).toBeNull();
     expect(fromDateTimeInput('10/03/2026', '14:05')).toBeNull();
+  });
+});
+
+describe('shiftDay', () => {
+  const instante = new Date(2026, 2, 10, 14, 5).getTime();
+
+  it('devolve a meia-noite do dia pedido', () => {
+    expect(shiftDay(instante, 0)).toBe(new Date(2026, 2, 10, 0, 0).getTime());
+    expect(shiftDay(instante, 1)).toBe(new Date(2026, 2, 11, 0, 0).getTime());
+    expect(shiftDay(instante, -1)).toBe(new Date(2026, 2, 9, 0, 0).getTime());
+  });
+
+  it('atravessa a virada do mes', () => {
+    const fimDoMes = new Date(2026, 2, 31, 23, 30).getTime();
+    expect(shiftDay(fimDoMes, 1)).toBe(new Date(2026, 3, 1, 0, 0).getTime());
+  });
+
+  it('anda pelo calendario, nao somando 24 h', () => {
+    // Em todo dia deslocado, a hora local tem que ser meia-noite cravada -
+    // o que falharia se a conta fosse "mais 86.400.000 ms" num fuso com
+    // horario de verao.
+    for (let offset = -400; offset <= 400; offset += 7) {
+      const data = new Date(shiftDay(instante, offset));
+      expect(data.getHours()).toBe(0);
+      expect(data.getMinutes()).toBe(0);
+    }
+  });
+});
+
+describe('dias da semana', () => {
+  // 10 de marco de 2026 foi uma terca-feira.
+  const terca = new Date(2026, 2, 10, 14, 0).getTime();
+
+  it('escreve o rotulo curto em minusculas e sem ponto', () => {
+    expect(formatWeekdayShort(terca)).toBe('ter');
+  });
+
+  it('escreve o rotulo longo', () => {
+    expect(formatWeekdayLong(terca)).toContain('ter');
   });
 });
