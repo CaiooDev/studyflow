@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { TABS } from './navigation.tsx';
 import { SettingsIcon, SparkIcon } from '../ui/icons.tsx';
+import { MiniTimer } from '../features/timer/MiniTimer.tsx';
 import styles from './AppLayout.module.css';
 
 /**
@@ -50,6 +51,8 @@ export function AppLayout() {
       <main className={styles.main}>
         <Outlet />
       </main>
+
+      <MiniTimer />
 
       <nav className={styles.tabbar} aria-label="Secoes do app">
         {TABS.map((tab) => (

@@ -173,3 +173,20 @@ export function ListIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function PauseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9.5 5.5v13" />
+      <path d="M14.5 5.5v13" />
+    </Icon>
+  );
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 5.5v13l11-6.5z" />
+    </Icon>
+  );
+}
