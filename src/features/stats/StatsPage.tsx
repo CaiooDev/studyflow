@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Page } from '../../ui/Page.tsx';
 import { Card } from '../../ui/Card.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
+import { Segmented } from '../../ui/Segmented.tsx';
 import { ChartIcon } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
 import { useSessionsWithSubject, useSubjectsWithProgress } from '../../db/hooks.ts';
@@ -129,24 +130,15 @@ export function StatsPage() {
       </Card>
 
       <Card title="Tempo por matéria">
-        <div className={styles.periods} role="group" aria-label="Período">
-          <button
-            type="button"
-            className={`${styles.period} ${period === 'week' ? styles.periodActive : ''}`}
-            aria-pressed={period === 'week'}
-            onClick={() => setPeriod('week')}
-          >
-            7 dias
-          </button>
-          <button
-            type="button"
-            className={`${styles.period} ${period === 'all' ? styles.periodActive : ''}`}
-            aria-pressed={period === 'all'}
-            onClick={() => setPeriod('all')}
-          >
-            Tudo
-          </button>
-        </div>
+        <Segmented
+          label="Período"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: 'week', label: '7 dias' },
+            { value: 'all', label: 'Tudo' },
+          ]}
+        />
 
         {bySubject.length > 0 ? (
           <SubjectBars totals={bySubject} subjects={subjects} />

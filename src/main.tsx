@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
+import { initTheme } from './app/theme.ts';
 import './styles/global.css';
+
+initTheme();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Elemento #root nao encontrado no index.html');

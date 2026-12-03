@@ -22,6 +22,21 @@
     <meta name="apple-mobile-web-app-title" content="StudyFlow" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f5f9" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1115" />
+
+    <!--
+      Aplica o tema guardado antes da primeira pintura: sem isso, quem escolheu
+      o tema escuro veria um piscar claro a cada abertura do app.
+    -->
+    <script>
+      try {
+        var theme = localStorage.getItem('studyflow.theme');
+        if (theme === 'light' || theme === 'dark' || theme === 'system') {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch (error) {
+        /* Sem localStorage: fica o tema do sistema. */
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

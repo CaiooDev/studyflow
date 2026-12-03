@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Page } from '../../ui/Page.tsx';
 import { Card } from '../../ui/Card.tsx';
@@ -26,6 +27,8 @@ import {
   shiftDay,
   startOfDay,
 } from '../../domain/time.ts';
+import { WelcomeSheet } from '../settings/WelcomeSheet.tsx';
+import { markWelcomeSeen, welcomeSeen } from '../settings/welcome.ts';
 import { StatTile } from './StatTile.tsx';
 import { SubjectBars } from './SubjectBars.tsx';
 import styles from './TodayPage.module.css';
@@ -47,6 +50,14 @@ export function TodayPage() {
   const subjectsWithProgress = useSubjectsWithProgress();
   const navigate = useNavigate();
 
+  /** Boas-vindas: aparecem uma vez, na primeira abertura do app. */
+  const [welcomeDone, setWelcomeDone] = useState(() => welcomeSeen());
+
+  function closeWelcome() {
+    markWelcomeSeen();
+    setWelcomeDone(true);
+  }
+
   const running = timer?.status === 'running';
   // Com o cronometro rodando, a linha "em andamento" precisa acompanhar; sem
   // ele, o relogio so serve para a virada do dia chegar na tela.
@@ -64,7 +75,11 @@ export function TodayPage() {
     segments: session.segments,
   }));
 
-  if (sessions.length === 0 && subjectsWithProgress.length === 0) {
+  const empty = sessions.length === 0 && subjectsWithProgress.length === 0;
+  // Na primeira abertura nao ha nada criado: e a hora das boas-vindas.
+  const welcome = !welcomeDone && empty ? <WelcomeSheet onClose={closeWelcome} /> : null;
+
+  if (empty) {
     return (
       <Page title="Hoje" subtitle="Seu resumo do dia aparece aqui." action={settings}>
         <EmptyState
@@ -82,6 +97,7 @@ export function TodayPage() {
             </div>
           }
         />
+        {welcome}
       </Page>
     );
   }
@@ -176,6 +192,8 @@ export function TodayPage() {
       <Button variant="ghost" block onClick={() => void navigate('/estatisticas')}>
         Ver estatísticas
       </Button>
+
+      {welcome}
     </Page>
   );
 }

@@ -1,34 +1,75 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Page } from '../../ui/Page.tsx';
 import { Card } from '../../ui/Card.tsx';
+import { Button } from '../../ui/Button.tsx';
+import { Segmented } from '../../ui/Segmented.tsx';
+import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { APP_VERSION } from '../../app/version.ts';
+import { useTheme } from '../../app/useTheme.ts';
+import { THEME_OPTIONS } from '../../app/theme.ts';
+import { WelcomeSheet } from './WelcomeSheet.tsx';
 import styles from './SettingsPage.module.css';
 
+const REPOSITORY_URL = 'https://github.com/CaiooDev/studyflow';
+
 export function SettingsPage() {
+  const { theme, changeTheme } = useTheme();
+  const [showingWelcome, setShowingWelcome] = useState(false);
+
   return (
-    <Page title="Ajustes">
+    <Page title="Ajustes" subtitle="Aparência, ajuda e backup.">
+      <Card title="Aparência">
+        <Segmented
+          label="Tema"
+          block
+          value={theme}
+          onChange={changeTheme}
+          options={THEME_OPTIONS}
+        />
+        <p className={styles.text}>
+          No tema do sistema, o app acompanha o aparelho: fica claro de dia e escuro de noite, se o
+          seu celular estiver assim.
+        </p>
+      </Card>
+
+      <Card title="Ajuda">
+        <Link to="/instalar" className={styles.link}>
+          <span>
+            <span className={styles.linkTitle}>Como instalar</span>
+            <span className={styles.linkHint}>Deixar o StudyFlow na tela de início</span>
+          </span>
+          <ChevronRightIcon />
+        </Link>
+        <Button variant="ghost" onClick={() => setShowingWelcome(true)}>
+          Ver as boas-vindas
+        </Button>
+      </Card>
+
       <Card title="Sobre">
         <p className={styles.text}>
-          StudyFlow e um app gratuito e de codigo aberto para organizar os estudos. Tudo fica
-          guardado no proprio aparelho.
+          O StudyFlow é gratuito e de código aberto. Os dados ficam só no seu aparelho: nada é
+          enviado para a internet.
         </p>
         <div className={styles.list}>
           <div className={styles.row}>
-            <span>Versao</span>
+            <span>Versão</span>
             <span className={styles.value}>{APP_VERSION}</span>
           </div>
           <div className={styles.row}>
-            <span>Licenca</span>
+            <span>Licença</span>
             <span className={styles.value}>MIT</span>
+          </div>
+          <div className={styles.row}>
+            <span>Código</span>
+            <a className={styles.value} href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+              github.com/CaiooDev
+            </a>
           </div>
         </div>
       </Card>
 
-      <Card title="Em breve">
-        <p className={styles.text}>
-          Tema claro e escuro, backup em arquivo e a tela "Como instalar" chegam nas proximas
-          etapas.
-        </p>
-      </Card>
+      {showingWelcome ? <WelcomeSheet onClose={() => setShowingWelcome(false)} /> : null}
     </Page>
   );
 }

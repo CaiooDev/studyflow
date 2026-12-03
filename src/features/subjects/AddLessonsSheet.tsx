@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextField } from '../../ui/TextField.tsx';
+import { Segmented } from '../../ui/Segmented.tsx';
 import {
   buildLessonTitles,
   MAX_BULK_LESSONS,
@@ -62,30 +63,19 @@ export function AddLessonsSheet({ startAt, onClose, onSubmit }: AddLessonsSheetP
   return (
     <Sheet title="Adicionar aulas" onClose={onClose}>
       <form className={styles.form} onSubmit={handleSubmit}>
-        <div className={styles.modes} role="group" aria-label="Como adicionar">
-          <button
-            type="button"
-            className={`${styles.mode} ${mode === 'many' ? styles.modeActive : ''}`}
-            aria-pressed={mode === 'many'}
-            onClick={() => {
-              setMode('many');
-              setError(null);
-            }}
-          >
-            Várias numeradas
-          </button>
-          <button
-            type="button"
-            className={`${styles.mode} ${mode === 'one' ? styles.modeActive : ''}`}
-            aria-pressed={mode === 'one'}
-            onClick={() => {
-              setMode('one');
-              setError(null);
-            }}
-          >
-            Uma com nome
-          </button>
-        </div>
+        <Segmented
+          label="Como adicionar"
+          value={mode}
+          block
+          onChange={(next) => {
+            setMode(next);
+            setError(null);
+          }}
+          options={[
+            { value: 'many', label: 'Várias numeradas' },
+            { value: 'one', label: 'Uma com nome' },
+          ]}
+        />
 
         {mode === 'many' ? (
           <>
