@@ -6,6 +6,7 @@ import type {
   ScheduledReview,
   StudySession,
   Subject,
+  SyncState,
 } from '../domain/types.ts';
 
 /**
@@ -24,6 +25,8 @@ export class StudyFlowDatabase extends Dexie {
   scheduledReviews!: EntityTable<ScheduledReview, 'id'>;
   /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
   activeTimer!: EntityTable<ActiveTimer, 'id'>;
+  /** Tabela de um registro so: os marcadores da sincronizacao deste aparelho. */
+  syncState!: EntityTable<SyncState, 'id'>;
 
   constructor() {
     super('studyflow');
@@ -64,6 +67,14 @@ export class StudyFlowDatabase extends Dexie {
     this.version(4).stores({
       scheduledReviews:
         'id, subjectId, lessonId, scheduledFor, status, updatedAt, [status+scheduledFor]',
+    });
+
+    /*
+     * Versao 5 (Etapa 5): o estado da sincronizacao. Como o `activeTimer`, e
+     * um registro so e **nunca** sai deste aparelho.
+     */
+    this.version(5).stores({
+      syncState: 'id',
     });
   }
 }

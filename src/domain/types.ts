@@ -131,3 +131,25 @@ export interface ActiveTimer {
   status: 'running' | 'paused';
   updatedAt: number;
 }
+
+/** Id fixo do estado da sincronizacao: so existe um por aparelho. */
+export const SYNC_STATE_ID = 'state';
+
+/**
+ * Estado da sincronizacao neste aparelho.
+ *
+ * **Nunca sincroniza**: sao os marcadores deste aparelho especifico. Se isso
+ * subisse para a nuvem, um celular passaria a usar o marcador do outro e os
+ * dois perderiam registros.
+ */
+export interface SyncState {
+  id: typeof SYNC_STATE_ID;
+  /** Dono dos dados guardados aqui. null = ninguem entrou ainda. */
+  userId: string | null;
+  /** Maior `updatedAt` local que ja subiu para o servidor. */
+  pushCursor: number;
+  /** Carimbo do servidor (`server_updated_at`) do registro mais novo recebido. */
+  pullCursor: string | null;
+  /** Quando a ultima sincronizacao terminou bem. */
+  lastSyncAt: number | null;
+}
