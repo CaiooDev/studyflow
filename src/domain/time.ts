@@ -136,6 +136,27 @@ export function shiftDay(ts: number, days: number): number {
   return date.getTime();
 }
 
+/**
+ * Meia-noite da segunda-feira da semana de `ts`.
+ *
+ * A semana comeca na segunda porque e assim que o calendario em fita aparece na
+ * tela (Seg a Dom). O `getDay()` do JavaScript comeca no domingo (0), entao o
+ * domingo precisa voltar seis dias, nao zero.
+ */
+export function startOfWeek(ts: number): number {
+  const weekday = new Date(ts).getDay();
+  const backDays = weekday === 0 ? 6 : weekday - 1;
+
+  return shiftDay(ts, -backDays);
+}
+
+/** Os 7 dias (meia-noite de cada um) da semana de `ts`, de segunda a domingo. */
+export function weekDays(ts: number): number[] {
+  const monday = startOfWeek(ts);
+
+  return Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
+}
+
 /** Dia da semana curto e minusculo, para rotulos de grafico: "seg", "ter". */
 export function formatWeekdayShort(ts: number): string {
   const text = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(ts);

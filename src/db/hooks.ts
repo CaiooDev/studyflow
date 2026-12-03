@@ -5,7 +5,14 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
-import type { ActiveTimer, Lesson, QuestionLog, StudySession, Subject } from '../domain/types.ts';
+import type {
+  ActiveTimer,
+  Lesson,
+  QuestionLog,
+  ScheduledReview,
+  StudySession,
+  Subject,
+} from '../domain/types.ts';
 import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import { sortByNewest } from './sessions.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
@@ -94,6 +101,47 @@ export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
         };
       },
     );
+  }, []);
+}
+
+export interface PlanData {
+  /** Revisoes ativas, da mais proxima para a mais distante. */
+  reviews: ScheduledReview[];
+  /** Materias ativas, na ordem da lista. */
+  subjects: Subject[];
+  /** Aulas ativas, na ordem das materias e, dentro delas, na ordem das aulas. */
+  lessons: Lesson[];
+}
+
+/**
+ * Tudo que o plano do dia precisa, numa consulta so: as revisoes agendadas, as
+ * materias e as aulas. Vem na ordem certa, para `buildDayPlan` nao ter que
+ * ordenar nada.
+ */
+export function usePlanData(): PlanData | undefined {
+  return useLiveQuery(async () => {
+    const [allReviews, allSubjects, allLessons] = await Promise.all([
+      db.scheduledReviews.toArray(),
+      db.subjects.toArray(),
+      db.lessons.toArray(),
+    ]);
+
+    const subjects = activeInOrder(allSubjects);
+
+    const lessonsBySubject = new Map<string, Lesson[]>();
+    for (const lesson of allLessons) {
+      const list = lessonsBySubject.get(lesson.subjectId);
+      if (list) list.push(lesson);
+      else lessonsBySubject.set(lesson.subjectId, [lesson]);
+    }
+
+    return {
+      reviews: allReviews
+        .filter((review) => review.deletedAt === null)
+        .sort((a, b) => a.scheduledFor - b.scheduledFor),
+      subjects,
+      lessons: subjects.flatMap((subject) => activeInOrder(lessonsBySubject.get(subject.id) ?? [])),
+    };
   }, []);
 }
 

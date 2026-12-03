@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDayPlan,
   DEFAULT_ESTIMATED_MINUTES,
   formatRetention,
   MAX_ESTIMATED_MINUTES,
   parseEstimatedMinutes,
   validateEstimatedMinutes,
 } from './reviews.ts';
+import type { DayPlanInput, PlanLesson } from './reviews.ts';
+import type { ScheduledReview } from './types.ts';
+import { shiftDay, startOfDay } from './time.ts';
 
 describe('parseEstimatedMinutes', () => {
   it('aceita inteiro dentro do limite', () => {
@@ -44,5 +48,173 @@ describe('formatRetention', () => {
     expect(formatRetention(0.85)).toBe('85%');
     expect(formatRetention(0.9)).toBe('90%');
     expect(formatRetention(0.95)).toBe('95%');
+  });
+});
+
+// ------------------------------------------------------ plano de um dia
+
+const HOJE = new Date(2026, 2, 10, 15, 0).getTime();
+const DIA = startOfDay(HOJE);
+
+function review(over: Partial<ScheduledReview> = {}): ScheduledReview {
+  return {
+    id: 'r1',
+    subjectId: 's1',
+    lessonId: null,
+    title: 'Aula 01',
+    scheduledFor: DIA,
+    estimatedMinutes: 20,
+    status: 'pending',
+    targetRetention: 0.9,
+    stability: 3.17,
+    difficulty: 5.28,
+    createdAt: 1,
+    updatedAt: 1,
+    deletedAt: null,
+    ...over,
+  };
+}
+
+function lesson(id: string, subjectId: string, completedAt: number | null = null): PlanLesson {
+  return { id, subjectId, title: `Aula ${id}`, completedAt };
+}
+
+function plan(over: Partial<DayPlanInput> = {}) {
+  return buildDayPlan({
+    day: HOJE,
+    today: HOJE,
+    reviews: [],
+    lessons: [],
+    subjectIds: ['s1'],
+    ...over,
+  });
+}
+
+describe('buildDayPlan', () => {
+  it('traz a revisao marcada para o dia', () => {
+    const result = plan({ reviews: [review()] });
+
+    expect(result.total).toBe(1);
+    expect(result.done).toBe(0);
+    expect(result.items[0]).toMatchObject({
+      id: 'r1',
+      kind: 'review',
+      title: 'Aula 01',
+      estimatedMinutes: 20,
+      done: false,
+      overdue: false,
+    });
+  });
+
+  it('nao traz revisao de outro dia', () => {
+    const result = plan({ reviews: [review({ scheduledFor: shiftDay(DIA, 3) })] });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('puxa a revisao atrasada para hoje, marcada como atrasada', () => {
+    const atrasada = review({ scheduledFor: shiftDay(DIA, -4) });
+    const result = plan({ reviews: [atrasada] });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.overdue).toBe(true);
+  });
+
+  it('nao puxa atrasada para um dia que nao e hoje', () => {
+    const result = buildDayPlan({
+      day: shiftDay(DIA, 2),
+      today: HOJE,
+      reviews: [review({ scheduledFor: shiftDay(DIA, -4) })],
+      lessons: [],
+      subjectIds: ['s1'],
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('ignora revisao excluida, dispensada ou de materia que sumiu', () => {
+    const result = plan({
+      reviews: [
+        review({ id: 'a', deletedAt: 99 }),
+        review({ id: 'b', status: 'skipped' }),
+        review({ id: 'c', subjectId: 'outra' }),
+      ],
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('conta a revisao concluida do dia e joga ela para o fim', () => {
+    const result = plan({
+      reviews: [
+        review({ id: 'feita', status: 'completed', scheduledFor: DIA }),
+        review({ id: 'aberta', scheduledFor: DIA + 1000 }),
+      ],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['aberta', 'feita']);
+    expect(result).toMatchObject({ done: 1, total: 2 });
+  });
+
+  it('ordena as revisoes pelo horario marcado', () => {
+    const result = plan({
+      reviews: [
+        review({ id: 'depois', scheduledFor: DIA + 2000 }),
+        review({ id: 'antes', scheduledFor: DIA + 1000 }),
+      ],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['antes', 'depois']);
+  });
+
+  it('acrescenta uma aula pendente por materia, respeitando o limite', () => {
+    const result = plan({
+      subjectIds: ['s1', 's2', 's3'],
+      lessons: [lesson('1a', 's1'), lesson('1b', 's1'), lesson('2a', 's2'), lesson('3a', 's3')],
+      lessonLimit: 2,
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['1a', '2a']);
+    expect(result.items[0]).toMatchObject({ kind: 'lesson', estimatedMinutes: null });
+  });
+
+  it('coloca as revisoes antes das aulas novas', () => {
+    const result = plan({ reviews: [review()], lessons: [lesson('1a', 's1')] });
+
+    expect(result.items.map((item) => item.kind)).toEqual(['review', 'lesson']);
+  });
+
+  it('conta a aula concluida hoje e nao oferece outra da mesma materia', () => {
+    const result = plan({
+      lessons: [lesson('1a', 's1', DIA + 1000), lesson('1b', 's1')],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['1a']);
+    expect(result).toMatchObject({ done: 1, total: 1 });
+  });
+
+  it('deixa de fora a aula concluida em outro dia', () => {
+    // Nem entra como feita (nao foi hoje), nem como pendente (ja esta feita).
+    const result = plan({ lessons: [lesson('1a', 's1', shiftDay(DIA, -1) + 1000)] });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('nao lista aulas quando o dia mostrado nao e hoje', () => {
+    const result = buildDayPlan({
+      day: shiftDay(DIA, 1),
+      today: HOJE,
+      reviews: [],
+      lessons: [lesson('1a', 's1')],
+      subjectIds: ['s1'],
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('ignora aula de materia que sumiu', () => {
+    const result = plan({ lessons: [lesson('1a', 'outra')] });
+
+    expect(result.items).toEqual([]);
   });
 });

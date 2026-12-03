@@ -91,3 +91,16 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
+
+.planProgress {
+  margin-bottom: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.planEmpty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}

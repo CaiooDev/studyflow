@@ -8,7 +8,15 @@ import { IconButton } from '../../ui/IconButton.tsx';
 import { ProgressRing } from '../../ui/ProgressRing.tsx';
 import { ChevronRightIcon, SettingsIcon, SparkIcon } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
-import { useActiveTimer, useSessionsWithSubject, useSubjectsWithProgress } from '../../db/hooks.ts';
+import {
+  useActiveTimer,
+  usePlanData,
+  useSessionsWithSubject,
+  useSubjectsWithProgress,
+} from '../../db/hooks.ts';
+import { startTimer } from '../../db/timer.ts';
+import { toggleLesson } from '../../db/lessons.ts';
+import { completeReview, reopenReview } from '../../db/reviews.ts';
 import { closeTimer } from '../../domain/timer.ts';
 import {
   countBetween,
@@ -18,10 +26,13 @@ import {
   totalEver,
   totalsBySubject,
 } from '../../domain/stats/index.ts';
+import { buildDayPlan } from '../../domain/reviews.ts';
+import type { PlanItem } from '../../domain/reviews.ts';
 import {
   formatDate,
   formatDuration,
   formatWeekdayLong,
+  isSameDay,
   MINUTE_MS,
   SECOND_MS,
   shiftDay,
@@ -31,6 +42,8 @@ import { WelcomeSheet } from '../settings/WelcomeSheet.tsx';
 import { markWelcomeSeen, welcomeSeen } from '../settings/welcome.ts';
 import { StatTile } from './StatTile.tsx';
 import { SubjectBars } from './SubjectBars.tsx';
+import { TodayPlan } from './TodayPlan.tsx';
+import { WeekStrip } from './WeekStrip.tsx';
 import styles from './TodayPage.module.css';
 
 /** Quantas materias em andamento aparecem no atalho. */
@@ -48,7 +61,15 @@ export function TodayPage() {
   const timer = useActiveTimer();
   const history = useSessionsWithSubject();
   const subjectsWithProgress = useSubjectsWithProgress();
+  const planData = usePlanData();
   const navigate = useNavigate();
+
+  /**
+   * Dia escolhido no calendario em fita. `null` significa "hoje" - guardar a
+   * data em si deixaria a tela presa no dia anterior se o app passasse a virada
+   * da meia-noite aberto.
+   */
+  const [chosenDay, setChosenDay] = useState<number | null>(null);
 
   /** Boas-vindas: aparecem uma vez, na primeira abertura do app. */
   const [welcomeDone, setWelcomeDone] = useState(() => welcomeSeen());
@@ -65,7 +86,12 @@ export function TodayPage() {
 
   const settings = <IconButton label="Ajustes" to="/ajustes" icon={<SettingsIcon />} />;
 
-  if (timer === undefined || history === undefined || subjectsWithProgress === undefined) {
+  if (
+    timer === undefined ||
+    history === undefined ||
+    subjectsWithProgress === undefined ||
+    planData === undefined
+  ) {
     return <Page title="Hoje" action={settings} />;
   }
 
@@ -102,12 +128,48 @@ export function TodayPage() {
     );
   }
 
-  const dayStart = startOfDay(now);
-  const dayEnd = shiftDay(now, 1);
+  const shownDay = chosenDay ?? now;
+  const isToday = isSameDay(shownDay, now);
 
-  const todayMs = dayTotal(sessions, now);
-  const todaySessions = countBetween(sessions, dayStart, dayEnd);
-  const byToday = totalsBySubject(sessions, dayStart, dayEnd);
+  const dayStart = startOfDay(shownDay);
+  const dayEnd = shiftDay(dayStart, 1);
+
+  const dayMs = dayTotal(sessions, shownDay);
+  const daySessions = countBetween(sessions, dayStart, dayEnd);
+  const byDay = totalsBySubject(sessions, dayStart, dayEnd);
+
+  // Plano do dia: revisoes agendadas (e as atrasadas, em hoje) + aulas novas.
+  const plan = buildDayPlan({
+    day: shownDay,
+    today: now,
+    reviews: planData.reviews,
+    lessons: planData.lessons,
+    subjectIds: planData.subjects.map((subject) => subject.id),
+  });
+
+  const subjectsById = new Map(planData.subjects.map((subject) => [subject.id, subject]));
+
+  /** Dias da semana com revisao pendente, para o ponto na fita. */
+  const markedDays = new Set(
+    planData.reviews
+      .filter((review) => review.status === 'pending')
+      .map((review) => startOfDay(review.scheduledFor)),
+  );
+
+  function handleStart(item: PlanItem) {
+    // Comeca a contar na materia da tarefa e leva a pessoa para o cronometro.
+    void startTimer(item.subjectId);
+    void navigate('/cronometro');
+  }
+
+  function handleToggle(item: PlanItem) {
+    if (item.kind === 'lesson') {
+      void toggleLesson(item.id);
+      return;
+    }
+
+    void (item.done ? reopenReview(item.id) : completeReview(item.id));
+  }
 
   const week = lastDaysRange(now, 7);
   const weekMs = totalBetween(sessions, week.from, week.to);
@@ -117,9 +179,8 @@ export function TodayPage() {
    * separada, e nao somado ao total: o total e o que esta no historico, e a
    * sessao atual so entra no total quando for finalizada.
    */
-  const liveToday = timer
-    ? totalBetween([{ segments: closeTimer(timer, now) }], dayStart, dayEnd)
-    : 0;
+  const liveToday =
+    timer && isToday ? totalBetween([{ segments: closeTimer(timer, now) }], dayStart, dayEnd) : 0;
 
   const inProgress = subjectsWithProgress
     .filter(({ progress }) => progress.total > 0 && progress.done < progress.total)
@@ -131,13 +192,45 @@ export function TodayPage() {
       subtitle={`${capitalize(formatWeekdayLong(now))}, ${formatDate(now)}`}
       action={settings}
     >
+      <WeekStrip
+        selected={shownDay}
+        today={now}
+        marked={markedDays}
+        onSelect={(day) => setChosenDay(isSameDay(day, now) ? null : day)}
+      />
+
+      <Card title={isToday ? 'Seu plano de hoje' : `Seu plano de ${formatDate(shownDay)}`}>
+        {plan.total > 0 ? (
+          <>
+            <p className={styles.planProgress}>
+              {plan.done} de {plan.total}{' '}
+              {plan.total === 1 ? 'tarefa concluída' : 'tarefas concluídas'}
+            </p>
+            <TodayPlan
+              plan={plan}
+              subjectsById={subjectsById}
+              onStart={handleStart}
+              onToggle={handleToggle}
+            />
+          </>
+        ) : (
+          <p className={styles.planEmpty}>
+            {isToday
+              ? 'Nada agendado para hoje. Conclua uma aula ou uma sessão para o app sugerir revisões espaçadas.'
+              : 'Nenhuma revisão agendada para este dia.'}
+          </p>
+        )}
+      </Card>
+
       <section className={styles.hero}>
-        <span className={styles.heroLabel}>Estudado hoje</span>
-        <strong className={styles.heroValue}>{formatDuration(todayMs)}</strong>
+        <span className={styles.heroLabel}>
+          {isToday ? 'Estudado hoje' : `Estudado em ${formatDate(shownDay)}`}
+        </span>
+        <strong className={styles.heroValue}>{formatDuration(dayMs)}</strong>
         <span className={styles.heroHint}>
-          {todaySessions > 0
-            ? plural(todaySessions, 'sessão finalizada', 'sessões finalizadas')
-            : 'Nenhuma sessão finalizada ainda'}
+          {daySessions > 0
+            ? plural(daySessions, 'sessão finalizada', 'sessões finalizadas')
+            : 'Nenhuma sessão finalizada'}
           {liveToday > 0 ? ` - mais ${formatDuration(liveToday)} em andamento` : ''}
         </span>
         <Button variant="primary" block onClick={() => void navigate('/cronometro')}>
@@ -154,12 +247,9 @@ export function TodayPage() {
         <StatTile label="Total" value={formatDuration(totalEver(sessions))} hint="desde o início" />
       </div>
 
-      {byToday.length > 0 ? (
-        <Card title="Hoje por matéria">
-          <SubjectBars
-            totals={byToday}
-            subjects={subjectsWithProgress.map((item) => item.subject)}
-          />
+      {byDay.length > 0 ? (
+        <Card title={isToday ? 'Hoje por matéria' : 'No dia, por matéria'}>
+          <SubjectBars totals={byDay} subjects={subjectsWithProgress.map((item) => item.subject)} />
         </Card>
       ) : null}
 

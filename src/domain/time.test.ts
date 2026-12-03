@@ -16,6 +16,8 @@ import {
   formatWeekdayShort,
   formatWeekdayLong,
   formatRelativeDay,
+  startOfWeek,
+  weekDays,
 } from './time.ts';
 
 describe('formatClock', () => {
@@ -159,5 +161,34 @@ describe('formatRelativeDay', () => {
     expect(formatRelativeDay(6)).toBe('em 6 dias');
     expect(formatRelativeDay(16)).toBe('em 16 dias');
     expect(formatRelativeDay(-3)).toBe('há 3 dias');
+  });
+});
+
+describe('startOfWeek e weekDays', () => {
+  /** 10/03/2026 e uma terca-feira. */
+  const TERCA = new Date(2026, 2, 10, 15, 0).getTime();
+
+  it('volta para a segunda-feira da semana', () => {
+    const monday = startOfWeek(TERCA);
+
+    expect(new Date(monday).getDay()).toBe(1);
+    expect(startOfDay(monday)).toBe(monday);
+    expect(daysBetween(monday, TERCA)).toBe(1);
+  });
+
+  it('entende o domingo como fim da semana, nao como comeco', () => {
+    const domingo = new Date(2026, 2, 15, 10, 0).getTime();
+
+    expect(startOfWeek(domingo)).toBe(startOfWeek(TERCA));
+  });
+
+  it('lista os sete dias, de segunda a domingo', () => {
+    const days = weekDays(TERCA);
+
+    expect(days).toHaveLength(7);
+    expect(days.map((day) => new Date(day).getDay())).toEqual([1, 2, 3, 4, 5, 6, 0]);
+    expect(days[0]).toBe(startOfWeek(TERCA));
+    expect(days[6]).toBe(shiftDay(startOfWeek(TERCA), 6));
+    expect(days.every((day) => startOfDay(day) === day)).toBe(true);
   });
 });
