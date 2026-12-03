@@ -8,14 +8,15 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 ## Estado
 
-Em construção. Etapa 2 concluída: matérias e aulas com progresso, e cronômetro de estudo com histórico.
+Em construção. Etapa 3 concluída: matérias e aulas com progresso, cronômetro de estudo com histórico,
+e os painéis Hoje e Estatísticas.
 
 | Etapa | O que entrega                        | Estado |
 | ----- | ------------------------------------ | ------ |
 | 0     | Fundação, layout e PWA instalável    | ✅     |
 | 1     | Matérias e aulas, com progresso      | ✅     |
 | 2     | Cronômetro de estudo                 | ✅     |
-| 3     | Hoje e estatísticas                  | ⏳     |
+| 3     | Hoje e estatísticas                  | ✅     |
 | 4     | Polimento → v1.0                     | ⏳     |
 | 5     | Sincronização entre aparelhos → v2.0 | ⏳     |
 

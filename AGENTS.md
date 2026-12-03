@@ -150,4 +150,17 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   "ainda estou estudando" fecha e reabre o trecho no mesmo instante — o total não muda e o relógio das 4 h recomeça;
   `sessions` não indexa o horário de início (ele vive dentro de `segments`), a ordenação é em memória;
   sessão manual que termina antes do horário de início é entendida como virada de madrugada.
-- **Próximo passo:** **Etapa 3 — Hoje + Estatísticas**.
+- 2026-12-03 — **Etapa 3 concluída** (Hoje + Estatísticas). Regras puras em `domain/stats.ts`, com 34 testes novos:
+  todo total sai de uma janela `[início, fim)`, então a sessão que passa da meia-noite é dividida entre os dias
+  sem deixar de ser um registro só. Aba **Hoje**: tempo do dia, nº de sessões, tempo por matéria no dia,
+  últimos 7 dias, total e atalho para as matérias em andamento. Aba **Estatísticas**: cartões de hoje / 7 dias /
+  total / nº de sessões, gráfico de barras dos últimos 7 dias em SVG próprio e tempo por matéria (7 dias ou tudo).
+  Decisões técnicas: o histórico do cronômetro passou a dividir a sessão na meia-noite também — senão o total do dia
+  na aba Cronômetro brigaria com o das Estatísticas; há teste comparando as duas contas com dezenas de sessões.
+  A sessão em andamento **não** entra nos totais (ela ainda não é histórico): aparece numa linha à parte,
+  "mais 12min em andamento". O gráfico tem escala mínima de 1 h, para um dia de 5 minutos não virar uma barra cheia,
+  e cada barra é um `<button>` de verdade, porque no celular não existe passar o mouse. O dia escolhido no gráfico
+  fica guardado como `null` = hoje, para a tela não ficar presa no dia anterior se o app passar a virada aberto.
+  `shiftDay` anda pelo calendário em vez de somar 24 h, por causa de horário de verão.
+  Pendência anotada: os textos da interface estão sem acentos (vêm da Etapa 0) — acertar no polimento.
+- **Próximo passo:** **Etapa 4 — Polimento → v1.0** (termina em parada obrigatória: o Caio usa no dia a dia).
