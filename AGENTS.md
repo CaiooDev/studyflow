@@ -141,4 +141,13 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   são filtrados em memória; excluir matéria carimba a mesma data nas aulas dela, e é esse carimbo que o
   "Desfazer" usa para restaurar só o que sumiu junto; reordenar é por setas ↑↓ (arrastar exigiria biblioteca);
   o aviso de "Desfazer" da matéria viaja pelo estado da navegação, não por estado global.
-- **Próximo passo:** **Etapa 2 — Cronômetro**.
+- 2026-12-03 — **Etapa 2 concluída** (cronômetro). Schema do Dexie na versão 2 (`sessions`, `activeTimer`),
+  lógica pura em `domain/timer.ts` com 47 testes novos. Iniciar/pausar/retomar/finalizar, matéria opcional
+  (trocável no meio da sessão), histórico agrupado por dia, sessão manual, aviso de sessão esquecida e
+  mini-barra do cronômetro nas outras abas.
+  Decisões técnicas: o `setInterval` só redesenha a tela (500 ms) e é desligado quando não há sessão rodando;
+  o tempo sempre sai de `segments` + `currentStart`, e o `visibilitychange`/`focus` força o recálculo ao voltar;
+  "ainda estou estudando" fecha e reabre o trecho no mesmo instante — o total não muda e o relógio das 4 h recomeça;
+  `sessions` não indexa o horário de início (ele vive dentro de `segments`), a ordenação é em memória;
+  sessão manual que termina antes do horário de início é entendida como virada de madrugada.
+- **Próximo passo:** **Etapa 3 — Hoje + Estatísticas**.
