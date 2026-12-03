@@ -5,6 +5,9 @@
   "type": "module",
   "description": "PWA gratuito e open source para organizar estudos: materias, aulas, cronometro e estatisticas.",
   "license": "MIT",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
