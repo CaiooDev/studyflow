@@ -1,0 +1,46 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+.chartNote {
+  padding-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.chartNote strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.periods {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: 3px;
+  background-color: var(--surface-sunken);
+  border-radius: var(--radius-full);
+}
+
+.period {
+  min-height: 32px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.periodActive {
+  background-color: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
