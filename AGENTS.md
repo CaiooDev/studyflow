@@ -121,4 +121,12 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 
 ## Status
 
-- 2026-12-03 — Planejamento aprovado. Próximo passo: **Etapa 0**.
+- 2026-12-03 — Planejamento aprovado.
+- 2026-12-03 — **Etapa 0 concluída** (código). Projeto em `C:\dev\Projetos\studyflow`, `git init` feito na branch `main`.
+  Vite + React 19 + TS `strict`, ESLint + Prettier, Vitest, tokens CSS com tema claro/escuro, layout com as 4 abas,
+  `vite-plugin-pwa` com aviso de nova versão, ícones provisórios, README, LICENSE, `.gitignore`, `.env.example`.
+  Decisões técnicas: TypeScript fixado em 5.9 (o `typescript-eslint` ainda não suporta o 7);
+  `exactOptionalPropertyTypes` desligado (atrita com os tipos de CSS Modules); `public/_redirects` para o Cloudflare Pages
+  entregar as rotas internas; `.gitattributes` com `eol=lf`.
+- **Próximo passo (depende do Caio):** criar o repositório no GitHub, `git push`, ligar o Cloudflare Pages
+  e instalar o app no iPhone e no Android. Só depois disso começa a **Etapa 1**.
