@@ -87,3 +87,29 @@ export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
     );
   }, []);
 }
+
+export interface DataCounts {
+  subjects: number;
+  lessons: number;
+  sessions: number;
+}
+
+/** Quanto existe guardado no aparelho, sem contar os excluidos. */
+export function useDataCounts(): DataCounts | undefined {
+  return useLiveQuery(async () => {
+    const [subjects, lessons, sessions] = await Promise.all([
+      db.subjects.toArray(),
+      db.lessons.toArray(),
+      db.sessions.toArray(),
+    ]);
+
+    const active = (records: readonly { deletedAt: number | null }[]) =>
+      records.filter((record) => record.deletedAt === null).length;
+
+    return {
+      subjects: active(subjects),
+      lessons: active(lessons),
+      sessions: active(sessions),
+    };
+  }, []);
+}

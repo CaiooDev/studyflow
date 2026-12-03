@@ -8,6 +8,8 @@ import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { APP_VERSION } from '../../app/version.ts';
 import { useTheme } from '../../app/useTheme.ts';
 import { THEME_OPTIONS } from '../../app/theme.ts';
+import { BackupCard } from './BackupCard.tsx';
+import { StorageCard } from './StorageCard.tsx';
 import { WelcomeSheet } from './WelcomeSheet.tsx';
 import styles from './SettingsPage.module.css';
 
@@ -32,6 +34,10 @@ export function SettingsPage() {
           seu celular estiver assim.
         </p>
       </Card>
+
+      <BackupCard />
+
+      <StorageCard />
 
       <Card title="Ajuda">
         <Link to="/instalar" className={styles.link}>
