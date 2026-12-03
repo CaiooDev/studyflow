@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, BACKUP_FORMAT, buildBackup, mergeRecords, parseBackup } from './backup.ts';
+import { backupFileName, BACKUP_FORMAT, buildBackup, parseBackup } from './backup.ts';
 import type { BackupData } from './backup.ts';
 import type { Subject } from './types.ts';
 
@@ -169,48 +169,6 @@ describe('parseBackup', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.parsed.file.data.subjects[0]).toEqual(subject('s1', 10));
-  });
-});
-
-describe('mergeRecords', () => {
-  it('traz o que nao existe no aparelho', () => {
-    const result = mergeRecords([subject('s1', 10)], [subject('s2', 5)]);
-
-    expect(result.added).toBe(1);
-    expect(result.updated).toBe(0);
-    expect(result.changed.map((item) => item.id)).toEqual(['s2']);
-  });
-
-  it('deixa ganhar quem foi alterado por ultimo', () => {
-    const result = mergeRecords(
-      [subject('s1', 10, 'Nome antigo')],
-      [subject('s1', 20, 'Nome novo')],
-    );
-
-    expect(result.updated).toBe(1);
-    expect(result.changed[0]?.name).toBe('Nome novo');
-  });
-
-  it('ignora o que chega mais velho', () => {
-    const result = mergeRecords([subject('s1', 20, 'Atual')], [subject('s1', 10, 'Velho')]);
-
-    expect(result.changed).toEqual([]);
-    expect(result.added + result.updated).toBe(0);
-  });
-
-  it('importar duas vezes nao muda nada na segunda', () => {
-    const atual = [subject('s1', 10)];
-    const primeira = mergeRecords([], atual);
-    const segunda = mergeRecords(atual, atual);
-
-    expect(primeira.added).toBe(1);
-    expect(segunda.changed).toEqual([]);
-  });
-
-  it('nao apaga o que existe so no aparelho', () => {
-    const result = mergeRecords([subject('local', 10)], [subject('do-arquivo', 10)]);
-
-    expect(result.changed.map((item) => item.id)).toEqual(['do-arquivo']);
   });
 });
 

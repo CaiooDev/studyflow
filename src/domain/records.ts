@@ -1,0 +1,267 @@
+/**
+ * Leitura defensiva de registros que vem de fora do app: o texto de um arquivo
+ * de backup escolhido pela pessoa, ou uma linha devolvida pelo servidor da
+ * sincronizacao. Em nenhum dos dois casos o conteudo e confiavel, e nos dois a
+ * conferencia e a mesma - por isso ela mora aqui, num lugar so.
+ *
+ * Todo leitor devolve o registro pronto ou `null`. Nada e corrigido no caminho:
+ * registro fora do formato e descartado, nunca remendado.
+ *
+ * Aqui tambem fica a regra de juntar dois lados (`mergeRecords`): ganha quem
+ * tem o `updatedAt` maior (_last-write-wins_). E a mesma regra para o backup em
+ * arquivo e para a sincronizacao na nuvem.
+ */
+import type {
+  Lesson,
+  QuestionLog,
+  ReviewStatus,
+  ScheduledReview,
+  StudySession,
+  Segment,
+  Subject,
+  SyncableRecord,
+} from './types.ts';
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function asText(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+export function asNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Numero ou null, como em `deletedAt` e `completedAt`. */
+export function asStamp(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  const number = asNumber(value);
+  return number === null ? undefined : number;
+}
+
+/**
+ * Texto, null quando ausente, ou `undefined` quando veio algo que nao e texto
+ * (arquivo estragado). Serve para os campos opcionais que apontam para outro
+ * registro, como `sessionId` e `subjectId`.
+ */
+export function optionalText(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return null;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** Campos que todo registro sincronizavel tem. */
+export function asSyncable(value: Record<string, unknown>): SyncableRecord | null {
+  const id = asText(value.id);
+  const createdAt = asNumber(value.createdAt);
+  const updatedAt = asNumber(value.updatedAt);
+  const deletedAt = asStamp(value.deletedAt);
+
+  if (id === null || id === '' || createdAt === null || updatedAt === null) return null;
+  if (deletedAt === undefined) return null;
+
+  return { id, createdAt, updatedAt, deletedAt };
+}
+
+export function asSubject(value: unknown): Subject | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const name = asText(value.name);
+  const color = asText(value.color);
+  const order = asNumber(value.order);
+  const archivedAt = asStamp(value.archivedAt);
+  const icon = asText(value.icon);
+
+  if (!base || name === null || color === null || order === null) return null;
+
+  return {
+    ...base,
+    name,
+    color,
+    order,
+    archivedAt: archivedAt ?? null,
+    ...(icon === null ? {} : { icon }),
+  };
+}
+
+export function asLesson(value: unknown): Lesson | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const subjectId = asText(value.subjectId);
+  const title = asText(value.title);
+  const order = asNumber(value.order);
+  const completedAt = asStamp(value.completedAt);
+
+  if (!base || subjectId === null || title === null || order === null) return null;
+  if (completedAt === undefined) return null;
+
+  return { ...base, subjectId, title, order, completedAt };
+}
+
+export function asSegments(value: unknown): Segment[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const segments: Segment[] = [];
+  for (const item of value) {
+    if (!isObject(item)) return null;
+    const start = asNumber(item.start);
+    const end = asNumber(item.end);
+    if (start === null || end === null) return null;
+    segments.push({ start, end });
+  }
+
+  return segments;
+}
+
+export function asSession(value: unknown): StudySession | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const segments = asSegments(value.segments);
+  const source = value.source === 'timer' || value.source === 'manual' ? value.source : null;
+  const note = asText(value.note);
+
+  if (!base || segments === null || source === null) return null;
+
+  // Sessao sem materia e normal, mas um `subjectId` que exista e nao seja
+  // texto significa arquivo estragado: melhor jogar o registro fora.
+  let subjectId: string | null = null;
+  if (value.subjectId !== null && value.subjectId !== undefined) {
+    subjectId = asText(value.subjectId);
+    if (subjectId === null) return null;
+  }
+
+  return {
+    ...base,
+    subjectId,
+    segments,
+    source,
+    ...(note === null ? {} : { note }),
+  };
+}
+
+export function asQuestionLog(value: unknown): QuestionLog | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const totalQuestions = asNumber(value.totalQuestions);
+  const correctQuestions = asStamp(value.correctQuestions);
+
+  if (!base || totalQuestions === null || totalQuestions < 0) return null;
+  if (correctQuestions === undefined) return null;
+  if (correctQuestions !== null && correctQuestions > totalQuestions) return null;
+
+  // Sessao e materia sao opcionais, mas um valor que exista e nao seja texto
+  // significa arquivo estragado: melhor jogar o registro fora.
+  const sessionId = optionalText(value.sessionId);
+  const subjectId = optionalText(value.subjectId);
+  if (sessionId === undefined || subjectId === undefined) return null;
+
+  return {
+    ...base,
+    sessionId,
+    subjectId,
+    totalQuestions,
+    correctQuestions,
+    isCorrectRequired: value.isCorrectRequired === true,
+  };
+}
+
+export function asReviewStatus(value: unknown): ReviewStatus | null {
+  return value === 'pending' || value === 'completed' || value === 'skipped' ? value : null;
+}
+
+export function asScheduledReview(value: unknown): ScheduledReview | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const subjectId = asText(value.subjectId);
+  const title = asText(value.title);
+  const scheduledFor = asNumber(value.scheduledFor);
+  const estimatedMinutes = asNumber(value.estimatedMinutes);
+  const status = asReviewStatus(value.status);
+  const targetRetention = asNumber(value.targetRetention);
+  const stability = asNumber(value.stability);
+  const difficulty = asNumber(value.difficulty);
+  const lessonId = optionalText(value.lessonId);
+
+  if (!base || subjectId === null || subjectId === '' || title === null) return null;
+  if (scheduledFor === null || estimatedMinutes === null || status === null) return null;
+  if (targetRetention === null || stability === null || difficulty === null) return null;
+  if (lessonId === undefined) return null;
+
+  return {
+    ...base,
+    subjectId,
+    lessonId,
+    title,
+    scheduledFor,
+    estimatedMinutes,
+    status,
+    targetRetention,
+    stability,
+    difficulty,
+  };
+}
+
+export function readList<T>(
+  value: unknown,
+  read: (item: unknown) => T | null,
+): { items: T[]; skipped: number } {
+  if (!Array.isArray(value)) return { items: [], skipped: 0 };
+
+  const items: T[] = [];
+  let skipped = 0;
+
+  for (const item of value) {
+    const parsed = read(item);
+    if (parsed) items.push(parsed);
+    else skipped += 1;
+  }
+
+  return { items, skipped };
+}
+
+export interface MergeResult<T> {
+  /** So os registros que precisam ser gravados. */
+  changed: T[];
+  added: number;
+  updated: number;
+}
+
+/**
+ * Junta o que veio do arquivo com o que ja esta no aparelho.
+ *
+ * Nada e apagado: registro que existe so no aparelho fica como esta. Quando o
+ * mesmo id esta nos dois lados, ganha o `updatedAt` mais novo - e empate fica
+ * com o que esta no aparelho, para importar duas vezes nao mudar nada.
+ */
+export function mergeRecords<T extends SyncableRecord>(
+  current: readonly T[],
+  incoming: readonly T[],
+): MergeResult<T> {
+  const byId = new Map(current.map((record) => [record.id, record]));
+  const changed: T[] = [];
+  let added = 0;
+  let updated = 0;
+
+  for (const record of incoming) {
+    const existing = byId.get(record.id);
+
+    if (!existing) {
+      changed.push(record);
+      added += 1;
+      continue;
+    }
+
+    if (record.updatedAt > existing.updatedAt) {
+      changed.push(record);
+      updated += 1;
+    }
+  }
+
+  return { changed, added, updated };
+}

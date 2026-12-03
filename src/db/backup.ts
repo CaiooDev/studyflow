@@ -2,7 +2,8 @@
 import { db } from './db.ts';
 import { now } from './ids.ts';
 import { APP_VERSION } from '../app/version.ts';
-import { buildBackup, mergeRecords } from '../domain/backup.ts';
+import { buildBackup } from '../domain/backup.ts';
+import { mergeRecords } from '../domain/records.ts';
 import type { BackupFile } from '../domain/backup.ts';
 
 /**
