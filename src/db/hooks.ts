@@ -5,7 +5,9 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
-import type { Lesson, Subject } from '../domain/types.ts';
+import type { ActiveTimer, Lesson, StudySession, Subject } from '../domain/types.ts';
+import { ACTIVE_TIMER_ID } from '../domain/types.ts';
+import { sortByNewest } from './sessions.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
 
 export interface SubjectWithProgress {
@@ -51,4 +53,37 @@ export function useLessons(subjectId: string | undefined): Lesson[] | undefined 
     const lessons = await db.lessons.where('subjectId').equals(subjectId).toArray();
     return activeInOrder(lessons);
   }, [subjectId]);
+}
+
+/** Cronometro em andamento. `null` quando nao ha nenhum. */
+export function useActiveTimer(): ActiveTimer | null | undefined {
+  return useLiveQuery(async () => (await db.activeTimer.get(ACTIVE_TIMER_ID)) ?? null, []);
+}
+
+export interface SessionWithSubject {
+  session: StudySession;
+  /** null quando a sessao nao tem materia, ou a materia foi excluida. */
+  subject: Subject | null;
+}
+
+/** Historico de sessoes, da mais recente para a mais antiga, com a materia. */
+export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
+  return useLiveQuery(async () => {
+    const [allSessions, allSubjects] = await Promise.all([
+      db.sessions.toArray(),
+      db.subjects.toArray(),
+    ]);
+
+    const subjectsById = new Map(allSubjects.map((subject) => [subject.id, subject]));
+
+    return sortByNewest(allSessions.filter((session) => session.deletedAt === null)).map(
+      (session) => {
+        const subject = session.subjectId ? subjectsById.get(session.subjectId) : undefined;
+        return {
+          session,
+          subject: subject && subject.deletedAt === null ? subject : null,
+        };
+      },
+    );
+  }, []);
 }

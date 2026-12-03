@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Lesson, Subject } from '../domain/types.ts';
+import type { ActiveTimer, Lesson, StudySession, Subject } from '../domain/types.ts';
 
 /**
  * Banco local (IndexedDB) do StudyFlow.
@@ -12,6 +12,9 @@ import type { Lesson, Subject } from '../domain/types.ts';
 export class StudyFlowDatabase extends Dexie {
   subjects!: EntityTable<Subject, 'id'>;
   lessons!: EntityTable<Lesson, 'id'>;
+  sessions!: EntityTable<StudySession, 'id'>;
+  /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
+  activeTimer!: EntityTable<ActiveTimer, 'id'>;
 
   constructor() {
     super('studyflow');
@@ -19,6 +22,19 @@ export class StudyFlowDatabase extends Dexie {
     this.version(1).stores({
       subjects: 'id, order, updatedAt',
       lessons: 'id, subjectId, order, updatedAt, [subjectId+order]',
+    });
+
+    /*
+     * Versao 2 (Etapa 2): sessoes de estudo e o cronometro em andamento.
+     * O Dexie aplica isso sozinho em quem ja tinha a versao 1 instalada,
+     * sem perder nada do que ja estava gravado.
+     *
+     * As sessoes nao indexam o horario de inicio de proposito: ele vive dentro
+     * de `segments`, e a ordenacao por data e feita em memoria.
+     */
+    this.version(2).stores({
+      sessions: 'id, subjectId, updatedAt',
+      activeTimer: 'id',
     });
   }
 }
