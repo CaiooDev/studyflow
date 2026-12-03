@@ -1,0 +1,26 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from './AppLayout.tsx';
+import { UpdatePrompt } from './UpdatePrompt.tsx';
+import { TodayPage } from '../features/stats/TodayPage.tsx';
+import { SubjectsPage } from '../features/subjects/SubjectsPage.tsx';
+import { TimerPage } from '../features/timer/TimerPage.tsx';
+import { StatsPage } from '../features/stats/StatsPage.tsx';
+import { SettingsPage } from '../features/settings/SettingsPage.tsx';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<TodayPage />} />
+          <Route path="/materias" element={<SubjectsPage />} />
+          <Route path="/cronometro" element={<TimerPage />} />
+          <Route path="/estatisticas" element={<StatsPage />} />
+          <Route path="/ajustes" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+      <UpdatePrompt />
+    </BrowserRouter>
+  );
+}
