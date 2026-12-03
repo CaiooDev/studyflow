@@ -1,0 +1,79 @@
+.dialog {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: auto auto 0;
+  padding: 0;
+  background-color: var(--surface-raised);
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background-color: var(--overlay);
+}
+
+.dialog[open] {
+  animation: slide-up var(--duration-base) var(--ease-out);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) calc(var(--space-5) + var(--safe-right))
+    calc(var(--space-6) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
+}
+
+.grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto;
+  background-color: var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  margin-right: calc(var(--space-3) * -1);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+}
+
+.close svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (min-width: 640px) {
+  .dialog {
+    margin: auto;
+    border-radius: var(--radius-xl);
+  }
+
+  .grabber {
+    display: none;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}

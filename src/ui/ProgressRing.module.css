@@ -1,0 +1,30 @@
+.ring {
+  display: block;
+  flex-shrink: 0;
+  /* O circulo comeca no topo em vez da direita. */
+  transform: rotate(-90deg);
+}
+
+.track {
+  stroke: var(--border);
+}
+
+.value {
+  stroke: var(--ring-color, var(--accent));
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
+}
+
+.wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.label {
+  position: absolute;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
