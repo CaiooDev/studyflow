@@ -1,0 +1,11 @@
+{
+  // Hospedagem: Cloudflare Workers servindo os arquivos estaticos do build.
+  // "single-page-application" faz qualquer rota desconhecida (ex.: /materias)
+  // devolver o index.html, para o React Router assumir a navegacao.
+  "name": "studyflow",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+}
