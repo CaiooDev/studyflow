@@ -47,3 +47,39 @@ export const SUBJECT_COLORS = [
 ] as const;
 
 export type SubjectColor = (typeof SUBJECT_COLORS)[number];
+
+/** Um trecho de estudo fechado: comeco e fim em epoch de milissegundos. */
+export interface Segment {
+  start: number;
+  end: number;
+}
+
+/** Sessao de estudo ja finalizada. Vai para a nuvem na v2. */
+export interface StudySession extends SyncableRecord {
+  /** null = estudo sem materia escolhida. */
+  subjectId: string | null;
+  /** Os trechos da sessao: pausar e retomar cria um novo trecho. */
+  segments: Segment[];
+  source: 'timer' | 'manual';
+  note?: string;
+}
+
+/** Id fixo do cronometro em andamento: so existe um por aparelho. */
+export const ACTIVE_TIMER_ID = 'active';
+
+/**
+ * Cronometro em andamento.
+ *
+ * **Nunca sincroniza**: e o estado de um aparelho especifico. Quando a sessao
+ * termina, o que vira registro (e um dia vai para a nuvem) e a `StudySession`.
+ */
+export interface ActiveTimer {
+  id: typeof ACTIVE_TIMER_ID;
+  subjectId: string | null;
+  /** Trechos ja fechados (cada pausa fecha um). */
+  segments: Segment[];
+  /** Instante em que o trecho atual comecou, ou null quando esta pausado. */
+  currentStart: number | null;
+  status: 'running' | 'paused';
+  updatedAt: number;
+}

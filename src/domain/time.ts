@@ -35,3 +35,78 @@ export function formatDuration(ms: number): string {
 
   return hours > 0 ? `${hours}h ${pad(minutes)}min` : `${minutes}min`;
 }
+
+export const DAY_MS = 24 * HOUR_MS;
+
+/** Meia-noite do dia de `ts`, no fuso do aparelho. */
+export function startOfDay(ts: number): number {
+  const date = new Date(ts);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** Quantos dias de calendario separam dois instantes (b - a). */
+export function daysBetween(a: number, b: number): number {
+  return Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS);
+}
+
+export function isSameDay(a: number, b: number): boolean {
+  return startOfDay(a) === startOfDay(b);
+}
+
+/** Hora do dia: "14:05". */
+export function formatTimeOfDay(ts: number): string {
+  return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(ts);
+}
+
+/** Dia por extenso, curto: "10 de mar.". */
+export function formatDate(ts: number): string {
+  return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' }).format(ts);
+}
+
+/** Rotulo do dia para listas: "Hoje", "Ontem" ou a data. */
+export function formatDayLabel(ts: number, now: number): string {
+  const diff = daysBetween(ts, now);
+  if (diff === 0) return 'Hoje';
+  if (diff === 1) return 'Ontem';
+  return formatDate(ts);
+}
+
+/** Valor para um <input type="date">: "2026-03-10", no fuso do aparelho. */
+export function toDateInputValue(ts: number): string {
+  const date = new Date(ts);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Valor para um <input type="time">: "14:05", no fuso do aparelho. */
+export function toTimeInputValue(ts: number): string {
+  const date = new Date(ts);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Junta os valores de um <input type="date"> e de um <input type="time"> num
+ * instante, no fuso do aparelho. Devolve null se algo estiver incompleto.
+ */
+export function fromDateTimeInput(dateValue: string, timeValue: string): number | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(timeValue);
+  if (!dateMatch || !timeMatch) return null;
+
+  const [, year, month, day] = dateMatch;
+  const [, hour, minute] = timeMatch;
+
+  const result = new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    0,
+    0,
+  );
+
+  return Number.isNaN(result.getTime()) ? null : result.getTime();
+}
