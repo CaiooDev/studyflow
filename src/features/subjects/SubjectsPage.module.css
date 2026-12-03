@@ -1,0 +1,106 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-lg);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.link:hover {
+  background-color: var(--surface-sunken);
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--text-subtle);
+}
+
+.chevron svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Modo "organizar": a linha deixa de ser um link e mostra as setas. */
+.static {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.moveButtons {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+
+.moveButton {
+  display: grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+}
+
+.moveButton:disabled {
+  opacity: 0.3;
+}
+
+.moveButton:not(:disabled):hover {
+  background-color: var(--surface-sunken);
+  color: var(--text);
+}
+
+.moveButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+.headerActions {
+  display: flex;
+  gap: var(--space-1);
+}
