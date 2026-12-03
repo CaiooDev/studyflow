@@ -19,7 +19,7 @@ export function AppLayout() {
           StudyFlow
         </NavLink>
 
-        <nav className={styles.sideNav} aria-label="Secoes do app">
+        <nav className={styles.sideNav} aria-label="Seções do app">
           {TABS.map((tab) => (
             <NavLink
               key={tab.to}
@@ -54,7 +54,7 @@ export function AppLayout() {
 
       <MiniTimer />
 
-      <nav className={styles.tabbar} aria-label="Secoes do app">
+      <nav className={styles.tabbar} aria-label="Seções do app">
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}

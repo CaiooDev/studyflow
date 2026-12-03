@@ -14,7 +14,7 @@ export function SubjectChips({
   subjects,
   selectedId,
   onSelect,
-  label = 'Materia',
+  label = 'Matéria',
 }: SubjectChipsProps) {
   return (
     <div className={styles.picker}>
@@ -26,7 +26,7 @@ export function SubjectChips({
           aria-pressed={selectedId === null}
           onClick={() => onSelect(null)}
         >
-          Sem materia
+          Sem matéria
         </button>
 
         {subjects.map((subject) => {

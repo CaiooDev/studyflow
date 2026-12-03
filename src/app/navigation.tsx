@@ -12,7 +12,7 @@ export interface TabItem {
 /** As 4 abas principais, na ordem em que aparecem na barra. */
 export const TABS: TabItem[] = [
   { to: '/', label: 'Hoje', icon: <HomeIcon /> },
-  { to: '/materias', label: 'Materias', icon: <BooksIcon /> },
-  { to: '/cronometro', label: 'Cronometro', icon: <TimerIcon /> },
-  { to: '/estatisticas', label: 'Estatisticas', icon: <ChartIcon /> },
+  { to: '/materias', label: 'Matérias', icon: <BooksIcon /> },
+  { to: '/cronometro', label: 'Cronômetro', icon: <TimerIcon /> },
+  { to: '/estatisticas', label: 'Estatísticas', icon: <ChartIcon /> },
 ];

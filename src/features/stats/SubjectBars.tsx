@@ -23,7 +23,7 @@ export function SubjectBars({ totals, subjects }: SubjectBarsProps) {
         return (
           <li key={item.subjectId ?? 'sem-materia'} className={styles.row}>
             <div className={styles.head}>
-              <span className={styles.name}>{subject ? subject.name : 'Sem materia'}</span>
+              <span className={styles.name}>{subject ? subject.name : 'Sem matéria'}</span>
               <span className={styles.time}>{formatDuration(item.ms)}</span>
             </div>
             <div className={styles.track}>
@@ -35,7 +35,7 @@ export function SubjectBars({ totals, subjects }: SubjectBarsProps) {
                 }}
               />
             </div>
-            <span className={styles.percent}>{percent}% do periodo</span>
+            <span className={styles.percent}>{percent}% do período</span>
           </li>
         );
       })}

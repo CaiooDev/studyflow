@@ -26,7 +26,7 @@ export default defineConfig({
         id: '/',
         name: 'StudyFlow',
         short_name: 'StudyFlow',
-        description: 'Organize seus estudos: materias, aulas, cronometro e estatisticas.',
+        description: 'Organize seus estudos: matérias, aulas, cronômetro e estatísticas.',
         lang: 'pt-BR',
         dir: 'ltr',
         start_url: '/',

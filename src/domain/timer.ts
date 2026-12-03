@@ -144,11 +144,11 @@ export function validateManualSession(input: {
   now: number;
 }): string | null {
   if (!Number.isFinite(input.start) || !Number.isFinite(input.end)) {
-    return 'Preencha o inicio e o fim.';
+    return 'Preencha o início e o fim.';
   }
-  if (input.end <= input.start) return 'O fim precisa vir depois do inicio.';
-  if (input.end - input.start < MIN_SESSION_MS) return 'A sessao ficou curta demais.';
-  if (input.start > input.now) return 'O inicio nao pode estar no futuro.';
-  if (input.end > input.now) return 'O fim nao pode estar no futuro.';
+  if (input.end <= input.start) return 'O fim precisa vir depois do início.';
+  if (input.end - input.start < MIN_SESSION_MS) return 'A sessão ficou curta demais.';
+  if (input.start > input.now) return 'O início não pode estar no futuro.';
+  if (input.end > input.now) return 'O fim não pode estar no futuro.';
   return null;
 }

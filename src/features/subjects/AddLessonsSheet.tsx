@@ -52,7 +52,7 @@ export function AddLessonsSheet({ startAt, onClose, onSubmit }: AddLessonsSheetP
       return;
     }
     if (parsedCount > MAX_BULK_LESSONS) {
-      setError(`No maximo ${MAX_BULK_LESSONS} aulas de uma vez.`);
+      setError(`No máximo ${MAX_BULK_LESSONS} aulas de uma vez.`);
       return;
     }
 
@@ -72,7 +72,7 @@ export function AddLessonsSheet({ startAt, onClose, onSubmit }: AddLessonsSheetP
               setError(null);
             }}
           >
-            Varias numeradas
+            Várias numeradas
           </button>
           <button
             type="button"
@@ -121,7 +121,7 @@ export function AddLessonsSheet({ startAt, onClose, onSubmit }: AddLessonsSheetP
               <p className={styles.preview}>
                 Vai criar{' '}
                 <span className={styles.previewTitles}>
-                  {preview.length === 1 ? first : `${first} ate ${last}`}
+                  {preview.length === 1 ? first : `${first} até ${last}`}
                 </span>
                 .
               </p>
@@ -130,7 +130,7 @@ export function AddLessonsSheet({ startAt, onClose, onSubmit }: AddLessonsSheetP
         ) : (
           <TextField
             label="Nome da aula"
-            placeholder="Introducao"
+            placeholder="Introdução"
             value={title}
             maxLength={MAX_NAME_LENGTH}
             autoComplete="off"

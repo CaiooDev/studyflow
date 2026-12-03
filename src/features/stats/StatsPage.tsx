@@ -50,7 +50,7 @@ export function StatsPage() {
   const [pickedDay, setPickedDay] = useState<number | null>(null);
 
   if (history === undefined || subjectsWithProgress === undefined) {
-    return <Page title="Estatisticas" />;
+    return <Page title="Estatísticas" />;
   }
 
   const subjects = subjectsWithProgress.map((item) => item.subject);
@@ -67,11 +67,11 @@ export function StatsPage() {
 
   if (sessions.length === 0) {
     return (
-      <Page title="Estatisticas" subtitle="Seu tempo de estudo ao longo dos dias.">
+      <Page title="Estatísticas" subtitle="Seu tempo de estudo ao longo dos dias.">
         <EmptyState
           icon={<ChartIcon />}
           title="Sem dados por enquanto"
-          description="Depois da primeira sessao de estudo, os graficos e totais aparecem aqui."
+          description="Depois da primeira sessão de estudo, os gráficos e totais aparecem aqui."
         />
       </Page>
     );
@@ -88,31 +88,31 @@ export function StatsPage() {
   const bySubject = totalsBySubject(sessions, range.from, range.to);
 
   return (
-    <Page title="Estatisticas" subtitle="Seu tempo de estudo ao longo dos dias.">
+    <Page title="Estatísticas" subtitle="Seu tempo de estudo ao longo dos dias.">
       <div className={styles.tiles}>
         <StatTile
           label="Hoje"
           value={formatDuration(dayTotal(sessions, now))}
           hint={plural(
             countBetween(sessions, startOfDay(now), shiftDay(now, 1)),
-            'sessao',
-            'sessoes',
+            'sessão',
+            'sessões',
           )}
         />
         <StatTile
-          label="Ultimos 7 dias"
+          label="Últimos 7 dias"
           value={formatDuration(totalBetween(sessions, week.from, week.to))}
           hint={`desde ${formatDate(week.from)}`}
         />
-        <StatTile label="Total" value={formatDuration(totalEver(sessions))} hint="desde o inicio" />
+        <StatTile label="Total" value={formatDuration(totalEver(sessions))} hint="desde o início" />
         <StatTile
-          label="Sessoes"
+          label="Sessões"
           value={String(sessions.length)}
-          hint={`${countBetween(sessions, week.from, week.to)} nos ultimos 7 dias`}
+          hint={`${countBetween(sessions, week.from, week.to)} nos últimos 7 dias`}
         />
       </div>
 
-      <Card title="Ultimos 7 dias">
+      <Card title="Últimos 7 dias">
         <WeekChart
           days={days}
           today={now}
@@ -123,13 +123,13 @@ export function StatsPage() {
           <strong>{formatDayLabel(selectedDay, now)}</strong>
           {` - ${formatDuration(selected?.ms ?? 0)}`}
           {selected && selected.ms > 0
-            ? ` em ${plural(selectedSessions, 'sessao', 'sessoes')}`
+            ? ` em ${plural(selectedSessions, 'sessão', 'sessões')}`
             : ''}
         </p>
       </Card>
 
-      <Card title="Tempo por materia">
-        <div className={styles.periods} role="group" aria-label="Periodo">
+      <Card title="Tempo por matéria">
+        <div className={styles.periods} role="group" aria-label="Período">
           <button
             type="button"
             className={`${styles.period} ${period === 'week' ? styles.periodActive : ''}`}
@@ -151,7 +151,7 @@ export function StatsPage() {
         {bySubject.length > 0 ? (
           <SubjectBars totals={bySubject} subjects={subjects} />
         ) : (
-          <p className={styles.note}>Nenhum estudo nesse periodo.</p>
+          <p className={styles.note}>Nenhum estudo nesse período.</p>
         )}
       </Card>
     </Page>

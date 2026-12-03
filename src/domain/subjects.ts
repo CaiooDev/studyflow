@@ -80,7 +80,7 @@ export const MAX_BULK_LESSONS = 200;
 export function validateName(name: string): string | null {
   const normalized = normalizeName(name);
   if (normalized.length === 0) return 'Escreva um nome.';
-  if (normalized.length > MAX_NAME_LENGTH) return `No maximo ${MAX_NAME_LENGTH} caracteres.`;
+  if (normalized.length > MAX_NAME_LENGTH) return `No máximo ${MAX_NAME_LENGTH} caracteres.`;
   return null;
 }
 

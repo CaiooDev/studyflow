@@ -15,10 +15,10 @@ export function UpdatePrompt() {
 
   return (
     <div className={styles.banner} role="status">
-      <p className={styles.text}>Nova versao disponivel.</p>
+      <p className={styles.text}>Nova versão disponível.</p>
       <div className={styles.actions}>
         <button type="button" className={styles.dismiss} onClick={() => setNeedRefresh(false)}>
-          Agora nao
+          Agora não
         </button>
         <button
           type="button"

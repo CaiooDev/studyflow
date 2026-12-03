@@ -38,15 +38,15 @@ export function StaleTimerSheet({ timer, now, onKeepGoing, onFinishAt }: StaleTi
     const parsed = fromDateTimeInput(toDateInputValue(suggestion), time);
 
     if (parsed === null) {
-      setError('Escreva um horario valido.');
+      setError('Escreva um horário válido.');
       return;
     }
     if (parsed < startedAt) {
-      setError(`Nao pode ser antes de ${formatTimeOfDay(startedAt)}.`);
+      setError(`Não pode ser antes de ${formatTimeOfDay(startedAt)}.`);
       return;
     }
     if (parsed > now) {
-      setError('Nao pode estar no futuro.');
+      setError('Não pode estar no futuro.');
       return;
     }
 
@@ -54,15 +54,15 @@ export function StaleTimerSheet({ timer, now, onKeepGoing, onFinishAt }: StaleTi
   }
 
   return (
-    <Sheet title="Ainda esta estudando?" onClose={onKeepGoing}>
+    <Sheet title="Ainda está estudando?" onClose={onKeepGoing}>
       <p className={styles.sheetText}>
-        O cronometro ficou ligado desde as {formatTimeOfDay(startedAt)} e ja marca{' '}
-        {formatDuration(timerElapsed(timer, now))}. Se voce parou e esqueceu de finalizar, ajuste o
-        horario abaixo.
+        O cronômetro ficou ligado desde as {formatTimeOfDay(startedAt)} e já marca{' '}
+        {formatDuration(timerElapsed(timer, now))}. Se você parou e esqueceu de finalizar, ajuste o
+        horário abaixo.
       </p>
 
       <TextField
-        label="Parei as"
+        label="Parei às"
         type="time"
         value={time}
         error={error}

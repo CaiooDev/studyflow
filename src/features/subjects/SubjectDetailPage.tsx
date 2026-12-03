@@ -50,19 +50,19 @@ export function SubjectDetailPage() {
 
   // Ainda carregando.
   if (subject === undefined || lessons === undefined) {
-    return <Page title="Materia" />;
+    return <Page title="Matéria" />;
   }
 
   // Materia inexistente ou ja excluida.
   if (subject === null) {
     return (
-      <Page title="Materia nao encontrada">
+      <Page title="Matéria não encontrada">
         <EmptyState
-          title="Essa materia nao existe mais"
-          description="Ela pode ter sido excluida."
+          title="Essa matéria não existe mais"
+          description="Ela pode ter sido excluída."
           action={
             <Button variant="primary" onClick={() => void navigate('/materias')}>
-              Voltar para Materias
+              Voltar para Matérias
             </Button>
           }
         />
@@ -75,11 +75,11 @@ export function SubjectDetailPage() {
   return (
     <Page
       title={subject.name}
-      subtitle={progress.total === 0 ? 'Sem aulas ainda' : `${progress.percent}% concluido`}
+      subtitle={progress.total === 0 ? 'Sem aulas ainda' : `${progress.percent}% concluído`}
       action={
         <div className={styles.sectionActions}>
           <IconButton
-            label="Editar materia"
+            label="Editar matéria"
             icon={<PencilIcon />}
             onClick={() => setEditing(true)}
           />
@@ -88,7 +88,7 @@ export function SubjectDetailPage() {
     >
       <Link to="/materias" className={styles.back}>
         <ChevronLeftIcon />
-        Materias
+        Matérias
       </Link>
 
       <section className={styles.summary}>
@@ -97,7 +97,7 @@ export function SubjectDetailPage() {
           size={72}
           color={subject.color}
           showLabel
-          label={`${progress.percent}% concluido`}
+          label={`${progress.percent}% concluído`}
         />
         <div className={styles.summaryText}>
           <div className={styles.summaryCount}>
@@ -105,9 +105,9 @@ export function SubjectDetailPage() {
           </div>
           <div className={styles.summaryHint}>
             {progress.total === 0
-              ? 'Adicione as aulas da materia.'
+              ? 'Adicione as aulas da matéria.'
               : progress.done === progress.total
-                ? 'Materia concluida.'
+                ? 'Matéria concluída.'
                 : `Faltam ${progress.total - progress.done}.`}
           </div>
         </div>
@@ -217,7 +217,7 @@ export function SubjectDetailPage() {
       ) : (
         <EmptyState
           title="Nenhuma aula ainda"
-          description='Adicione varias de uma vez: "Aula 01" ate o numero que voce quiser.'
+          description='Adicione várias de uma vez: "Aula 01" até o número que você quiser.'
           action={
             <Button variant="primary" icon={<PlusIcon />} onClick={() => setAdding(true)}>
               Adicionar aulas
@@ -233,13 +233,13 @@ export function SubjectDetailPage() {
           icon={<TrashIcon />}
           onClick={() => setConfirmingDelete(true)}
         >
-          Excluir materia
+          Excluir matéria
         </Button>
       </div>
 
       {editing ? (
         <SubjectFormSheet
-          title="Editar materia"
+          title="Editar matéria"
           submitLabel="Salvar"
           initialName={subject.name}
           initialColor={subject.color}
@@ -274,10 +274,10 @@ export function SubjectDetailPage() {
       ) : null}
 
       {confirmingDelete ? (
-        <Sheet title="Excluir materia?" onClose={() => setConfirmingDelete(false)}>
+        <Sheet title="Excluir matéria?" onClose={() => setConfirmingDelete(false)}>
           <p className={styles.summaryHint}>
-            As {progress.total} {progress.total === 1 ? 'aula' : 'aulas'} de "{subject.name}" tambem
-            saem da lista. Da para desfazer logo depois.
+            As {progress.total} {progress.total === 1 ? 'aula' : 'aulas'} de "{subject.name}" também
+            saem da lista. Dá para desfazer logo depois.
           </p>
           <div className={styles.sectionActions}>
             <Button variant="ghost" block onClick={() => setConfirmingDelete(false)}>
@@ -305,7 +305,7 @@ export function SubjectDetailPage() {
 
       {deletedLesson ? (
         <Snackbar
-          message={`"${deletedLesson.title}" foi excluida.`}
+          message={`"${deletedLesson.title}" foi excluída.`}
           actionLabel="Desfazer"
           onDismiss={() => setDeletedLesson(null)}
           onAction={() => {

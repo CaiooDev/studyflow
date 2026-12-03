@@ -51,7 +51,7 @@ export function ManualSessionSheet({
     event.preventDefault();
 
     if (start === null || end === null) {
-      setError('Preencha a data, o inicio e o fim.');
+      setError('Preencha a data, o início e o fim.');
       return;
     }
 
@@ -65,7 +65,7 @@ export function ManualSessionSheet({
   }
 
   return (
-    <Sheet title="Registrar sessao" onClose={onClose}>
+    <Sheet title="Registrar sessão" onClose={onClose}>
       <form className={styles.manualForm} onSubmit={handleSubmit}>
         <SubjectChips subjects={subjects} selectedId={subjectId} onSelect={setSubjectId} />
 
@@ -82,7 +82,7 @@ export function ManualSessionSheet({
 
         <div className={styles.manualRow}>
           <TextField
-            label="Comecou"
+            label="Começou"
             type="time"
             value={startTime}
             onChange={(event) => {

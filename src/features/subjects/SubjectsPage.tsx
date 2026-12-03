@@ -49,18 +49,18 @@ export function SubjectsPage() {
 
   // Ainda carregando: nao pisca o estado vazio por um instante.
   if (!subjects) {
-    return <Page title="Materias" subtitle="Suas materias e aulas." />;
+    return <Page title="Matérias" subtitle="Suas matérias e aulas." />;
   }
 
   const hasSubjects = subjects.length > 0;
 
   return (
     <Page
-      title="Materias"
+      title="Matérias"
       subtitle={
         hasSubjects
-          ? `${subjects.length} ${subjects.length === 1 ? 'materia' : 'materias'}`
-          : 'Suas materias e aulas.'
+          ? `${subjects.length} ${subjects.length === 1 ? 'matéria' : 'matérias'}`
+          : 'Suas matérias e aulas.'
       }
       action={
         <div className={styles.headerActions}>
@@ -71,7 +71,7 @@ export function SubjectsPage() {
               </Button>
             ) : (
               <IconButton
-                label="Organizar materias"
+                label="Organizar matérias"
                 icon={<ListIcon />}
                 onClick={() => setOrganizing(true)}
               />
@@ -79,7 +79,7 @@ export function SubjectsPage() {
           ) : null}
           {organizing ? null : (
             <IconButton
-              label="Nova materia"
+              label="Nova matéria"
               icon={<PlusIcon />}
               onClick={() => setCreating(true)}
             />
@@ -100,7 +100,7 @@ export function SubjectsPage() {
                 <ProgressRing
                   ratio={progress.ratio}
                   color={subject.color}
-                  label={`${progress.percent}% concluido`}
+                  label={`${progress.percent}% concluído`}
                 />
                 <div className={styles.info}>
                   <div className={styles.name}>{subject.name}</div>
@@ -150,11 +150,11 @@ export function SubjectsPage() {
       ) : (
         <EmptyState
           icon={<BooksIcon />}
-          title="Nenhuma materia ainda"
-          description="Crie sua primeira materia para organizar as aulas e acompanhar o progresso."
+          title="Nenhuma matéria ainda"
+          description="Crie sua primeira matéria para organizar as aulas e acompanhar o progresso."
           action={
             <Button variant="primary" icon={<PlusIcon />} onClick={() => setCreating(true)}>
-              Criar materia
+              Criar matéria
             </Button>
           }
         />
@@ -162,7 +162,7 @@ export function SubjectsPage() {
 
       {creating ? (
         <SubjectFormSheet
-          title="Nova materia"
+          title="Nova matéria"
           submitLabel="Criar"
           initialColor={suggestColor(subjects.map((item) => item.subject))}
           onClose={() => setCreating(false)}
@@ -176,7 +176,7 @@ export function SubjectsPage() {
 
       {deleted ? (
         <Snackbar
-          message={`"${deleted.name}" foi excluida.`}
+          message={`"${deleted.name}" foi excluída.`}
           actionLabel="Desfazer"
           onDismiss={clearNotice}
           onAction={() => {

@@ -74,7 +74,7 @@ export function TimerPage() {
   const [deletedSessionId, setDeletedSessionId] = useState<string | null>(null);
 
   if (timer === undefined || subjectsWithProgress === undefined || history === undefined) {
-    return <Page title="Cronometro" />;
+    return <Page title="Cronômetro" />;
   }
 
   const subjects = subjectsWithProgress.map((item) => item.subject);
@@ -91,7 +91,7 @@ export function TimerPage() {
   }
 
   return (
-    <Page title="Cronometro" subtitle="Marque o tempo de estudo.">
+    <Page title="Cronômetro" subtitle="Marque o tempo de estudo.">
       <section className={styles.clock}>
         <div className={`${styles.time} ${timer ? '' : styles.timeIdle}`}>
           {formatClock(elapsed)}
@@ -106,7 +106,7 @@ export function TimerPage() {
           />
           {timer
             ? `${running ? 'Em andamento' : 'Pausado'}${selectedSubject ? ` - ${selectedSubject.name}` : ''}`
-            : 'Pronto para comecar'}
+            : 'Pronto para começar'}
         </div>
       </section>
 
@@ -143,7 +143,7 @@ export function TimerPage() {
       </div>
 
       <div className={styles.historyHead}>
-        <h2 className={styles.historyTitle}>Historico</h2>
+        <h2 className={styles.historyTitle}>Histórico</h2>
         <Button variant="ghost" icon={<PlusIcon />} onClick={() => setAddingManual(true)}>
           Registrar
         </Button>
@@ -173,18 +173,18 @@ export function TimerPage() {
                       />
                       <div className={styles.sessionInfo}>
                         <div className={styles.sessionSubject}>
-                          {subject ? subject.name : 'Sem materia'}
+                          {subject ? subject.name : 'Sem matéria'}
                         </div>
                         <div className={styles.sessionTime}>
                           {`${formatTimeOfDay(slice.start)} - ${formatTimeOfDay(slice.end)}`}
-                          {session.source === 'manual' ? ' - registrada a mao' : ''}
+                          {session.source === 'manual' ? ' - registrada à mão' : ''}
                         </div>
                       </div>
                       <span className={styles.sessionDuration}>{formatDuration(slice.ms)}</span>
                       <button
                         type="button"
                         className={styles.sessionDelete}
-                        aria-label="Excluir sessao"
+                        aria-label="Excluir sessão"
                         onClick={() => {
                           void deleteSession(session.id);
                           setDeletedSessionId(session.id);
@@ -202,8 +202,8 @@ export function TimerPage() {
       ) : (
         <EmptyState
           icon={<TimerIcon />}
-          title="Nenhuma sessao ainda"
-          description="Toque em Iniciar para marcar seu tempo de estudo. As sessoes finalizadas aparecem aqui."
+          title="Nenhuma sessão ainda"
+          description="Toque em Iniciar para marcar seu tempo de estudo. As sessões finalizadas aparecem aqui."
         />
       )}
 
@@ -234,7 +234,7 @@ export function TimerPage() {
 
       {deletedSessionId ? (
         <Snackbar
-          message="Sessao excluida."
+          message="Sessão excluída."
           actionLabel="Desfazer"
           onDismiss={() => setDeletedSessionId(null)}
           onAction={() => {

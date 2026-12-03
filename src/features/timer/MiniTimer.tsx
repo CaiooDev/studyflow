@@ -41,7 +41,7 @@ export function MiniTimer() {
       <button
         type="button"
         className={styles.action}
-        aria-label={running ? 'Pausar cronometro' : 'Retomar cronometro'}
+        aria-label={running ? 'Pausar cronômetro' : 'Retomar cronômetro'}
         onClick={() => void (running ? pause() : resume())}
       >
         {running ? <PauseIcon /> : <PlayIcon />}

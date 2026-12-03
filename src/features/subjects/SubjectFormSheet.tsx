@@ -47,8 +47,8 @@ export function SubjectFormSheet({
     <Sheet title={title} onClose={onClose}>
       <form className={styles.form} onSubmit={handleSubmit}>
         <TextField
-          label="Nome da materia"
-          placeholder="Calculo I"
+          label="Nome da matéria"
+          placeholder="Cálculo I"
           value={name}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="off"

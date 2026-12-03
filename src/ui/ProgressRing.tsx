@@ -36,7 +36,7 @@ export function ProgressRing({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         role="img"
-        aria-label={label ?? `${Math.round(safe * 100)}% concluido`}
+        aria-label={label ?? `${Math.round(safe * 100)}% concluído`}
       >
         <circle
           className={styles.track}

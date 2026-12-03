@@ -69,12 +69,12 @@ export function TodayPage() {
       <Page title="Hoje" subtitle="Seu resumo do dia aparece aqui." action={settings}>
         <EmptyState
           icon={<SparkIcon />}
-          title="Tudo pronto para comecar"
-          description="Crie sua primeira materia para acompanhar o progresso das aulas, ou va direto para o cronometro."
+          title="Tudo pronto para começar"
+          description="Crie sua primeira matéria para acompanhar o progresso das aulas, ou vá direto para o cronômetro."
           action={
             <div className={styles.emptyActions}>
               <Button variant="primary" onClick={() => void navigate('/materias')}>
-                Criar materia
+                Criar matéria
               </Button>
               <Button variant="secondary" onClick={() => void navigate('/cronometro')}>
                 Iniciar estudo
@@ -99,7 +99,7 @@ export function TodayPage() {
   /**
    * Tempo do cronometro em andamento que caiu em hoje. Fica numa linha
    * separada, e nao somado ao total: o total e o que esta no historico, e a
-   * sessao atual so entra lá quando for finalizada.
+   * sessao atual so entra no total quando for finalizada.
    */
   const liveToday = timer
     ? totalBetween([{ segments: closeTimer(timer, now) }], dayStart, dayEnd)
@@ -120,26 +120,26 @@ export function TodayPage() {
         <strong className={styles.heroValue}>{formatDuration(todayMs)}</strong>
         <span className={styles.heroHint}>
           {todaySessions > 0
-            ? plural(todaySessions, 'sessao finalizada', 'sessoes finalizadas')
-            : 'Nenhuma sessao finalizada ainda'}
+            ? plural(todaySessions, 'sessão finalizada', 'sessões finalizadas')
+            : 'Nenhuma sessão finalizada ainda'}
           {liveToday > 0 ? ` - mais ${formatDuration(liveToday)} em andamento` : ''}
         </span>
         <Button variant="primary" block onClick={() => void navigate('/cronometro')}>
-          {timer ? 'Ver cronometro' : 'Iniciar estudo'}
+          {timer ? 'Ver cronômetro' : 'Iniciar estudo'}
         </Button>
       </section>
 
       <div className={styles.tiles}>
         <StatTile
-          label="Ultimos 7 dias"
+          label="Últimos 7 dias"
           value={formatDuration(weekMs)}
           hint={`desde ${formatDate(week.from)}`}
         />
-        <StatTile label="Total" value={formatDuration(totalEver(sessions))} hint="desde o inicio" />
+        <StatTile label="Total" value={formatDuration(totalEver(sessions))} hint="desde o início" />
       </div>
 
       {byToday.length > 0 ? (
-        <Card title="Hoje por materia">
+        <Card title="Hoje por matéria">
           <SubjectBars
             totals={byToday}
             subjects={subjectsWithProgress.map((item) => item.subject)}
@@ -174,7 +174,7 @@ export function TodayPage() {
       ) : null}
 
       <Button variant="ghost" block onClick={() => void navigate('/estatisticas')}>
-        Ver estatisticas
+        Ver estatísticas
       </Button>
     </Page>
   );
