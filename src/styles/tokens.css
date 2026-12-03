@@ -1,0 +1,182 @@
+/*
+ * Design tokens do StudyFlow.
+ * Tudo que for cor, espacamento, raio, fonte ou sombra sai daqui.
+ * Nenhum componente deve escrever um valor cru (ex.: #fff, 13px).
+ */
+
+:root {
+  /* ---- Espacamento (escala de 4px) ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* ---- Raios ---- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
+
+  /* ---- Tipografia ---- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', 'Courier New', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-timer: clamp(3rem, 18vw, 4.5rem);
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+
+  /* ---- Alvos de toque e medidas fixas ---- */
+  --tap-target: 44px;
+  --tabbar-height: 56px;
+  --sidebar-width: 240px;
+  --content-max: 680px;
+
+  /* ---- Movimento ---- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+
+  /* ---- Areas seguras (notch do iPhone) ---- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* ---- Cores de marca (iguais nos dois temas) ---- */
+  --brand-500: #5a6cf5;
+  --brand-400: #7c8cff;
+  --brand-300: #a3adff;
+
+  /* ---- Paleta das materias (escolhida pelo usuario na Etapa 1) ---- */
+  --subject-1: #7c8cff;
+  --subject-2: #4fc3a1;
+  --subject-3: #f5a524;
+  --subject-4: #ef6f6c;
+  --subject-5: #b57edc;
+  --subject-6: #4cb8e8;
+}
+
+/* ---- Tema claro (padrao) ---- */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #eceef5;
+
+  --text: #14161c;
+  --text-muted: #5b6070;
+  --text-subtle: #878c9c;
+  --text-on-accent: #ffffff;
+
+  --border: #e2e5ee;
+  --border-strong: #cdd2e0;
+
+  --accent: var(--brand-500);
+  --accent-soft: #e8eaff;
+  --accent-text: var(--brand-500);
+
+  --success: #1f9d6b;
+  --warning: #c97b10;
+  --danger: #d2453f;
+  --danger-soft: #fdecec;
+
+  --shadow-sm: 0 1px 2px rgb(16 18 28 / 6%);
+  --shadow-md: 0 2px 10px rgb(16 18 28 / 8%);
+  --shadow-lg: 0 8px 28px rgb(16 18 28 / 12%);
+
+  --overlay: rgb(16 18 28 / 40%);
+}
+
+/* ---- Tema escuro ---- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-raised: #1e222b;
+  --surface-sunken: #111319;
+
+  --text: #f0f2f7;
+  --text-muted: #a3a9b8;
+  --text-subtle: #767d8e;
+  --text-on-accent: #0f1115;
+
+  --border: #262b36;
+  --border-strong: #353c4a;
+
+  --accent: var(--brand-400);
+  --accent-soft: #232845;
+  --accent-text: var(--brand-300);
+
+  --success: #46c08a;
+  --warning: #e0a13a;
+  --danger: #ef6f6c;
+  --danger-soft: #39232a;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 2px 10px rgb(0 0 0 / 45%);
+  --shadow-lg: 0 8px 28px rgb(0 0 0 / 55%);
+
+  --overlay: rgb(0 0 0 / 60%);
+}
+
+/* Quem escolheu "seguir o sistema" fica com data-theme="system": o tema escuro
+   entra apenas se o aparelho estiver no escuro. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-raised: #1e222b;
+    --surface-sunken: #111319;
+
+    --text: #f0f2f7;
+    --text-muted: #a3a9b8;
+    --text-subtle: #767d8e;
+    --text-on-accent: #0f1115;
+
+    --border: #262b36;
+    --border-strong: #353c4a;
+
+    --accent: var(--brand-400);
+    --accent-soft: #232845;
+    --accent-text: var(--brand-300);
+
+    --success: #46c08a;
+    --warning: #e0a13a;
+    --danger: #ef6f6c;
+    --danger-soft: #39232a;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 2px 10px rgb(0 0 0 / 45%);
+    --shadow-lg: 0 8px 28px rgb(0 0 0 / 55%);
+
+    --overlay: rgb(0 0 0 / 60%);
+  }
+}
