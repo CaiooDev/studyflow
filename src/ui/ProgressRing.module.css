@@ -5,6 +5,17 @@
   transform: rotate(-90deg);
 }
 
+.celebrate {
+  animation: celebrate var(--duration-slow) var(--ease-out) 2;
+}
+
+/* A rotacao do anel vem junto: sem ela, o circulo daria um giro na animacao. */
+@keyframes celebrate {
+  50% {
+    transform: rotate(-90deg) scale(1.1);
+  }
+}
+
 .track {
   stroke: var(--border);
 }

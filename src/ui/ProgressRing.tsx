@@ -11,6 +11,11 @@ interface ProgressRingProps {
   showLabel?: boolean;
   /** Texto para leitores de tela (ex.: "3 de 10 aulas"). */
   label?: string;
+  /**
+   * Da uma "batidinha" no anel. Serve de comemoracao quando o progresso fecha:
+   * no iPhone nao existe vibracao, entao o retorno tem que ser visual.
+   */
+  celebrate?: boolean;
 }
 
 /** Anel de progresso em SVG proprio, sem biblioteca de graficos. */
@@ -20,6 +25,7 @@ export function ProgressRing({
   color,
   showLabel = false,
   label,
+  celebrate = false,
 }: ProgressRingProps) {
   const safe = Math.min(1, Math.max(0, ratio));
   const stroke = Math.max(3, Math.round(size / 11));
@@ -31,7 +37,7 @@ export function ProgressRing({
   return (
     <div className={styles.wrap} style={style}>
       <svg
-        className={styles.ring}
+        className={`${styles.ring} ${celebrate ? styles.celebrate : ''}`}
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}

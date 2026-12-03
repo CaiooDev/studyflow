@@ -111,6 +111,16 @@
     transform var(--duration-base) var(--ease-out);
 }
 
+.boxPop {
+  animation: pop var(--duration-slow) var(--ease-out);
+}
+
+@keyframes pop {
+  45% {
+    transform: scale(1.22);
+  }
+}
+
 .boxDone {
   background-color: var(--lesson-color);
   border-color: var(--lesson-color);

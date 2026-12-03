@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Page } from '../../ui/Page.tsx';
@@ -48,6 +48,20 @@ export function SubjectDetailPage() {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [deletedLesson, setDeletedLesson] = useState<{ id: string; title: string } | null>(null);
 
+  /**
+   * Retorno visual de "marquei uma aula". O iPhone nao vibra em site nenhum,
+   * entao a confirmacao e uma animacao: a caixinha da um pulo e, quando foi a
+   * ultima aula que faltava, o anel de progresso comemora.
+   */
+  const [done, setDone] = useState<{ lessonId: string; finishedSubject: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!done) return;
+
+    const timer = setTimeout(() => setDone(null), 900);
+    return () => clearTimeout(timer);
+  }, [done]);
+
   // Ainda carregando.
   if (subject === undefined || lessons === undefined) {
     return <Page title="Matéria" />;
@@ -71,6 +85,21 @@ export function SubjectDetailPage() {
   }
 
   const progress = computeProgress(lessons);
+
+  function handleToggle(lesson: { id: string; completedAt: number | null }) {
+    void toggleLesson(lesson.id);
+
+    // Desmarcar nao comemora nada.
+    if (lesson.completedAt !== null) {
+      setDone(null);
+      return;
+    }
+
+    setDone({
+      lessonId: lesson.id,
+      finishedSubject: progress.done + 1 === progress.total,
+    });
+  }
 
   return (
     <Page
@@ -97,6 +126,7 @@ export function SubjectDetailPage() {
           size={72}
           color={subject.color}
           showLabel
+          celebrate={done?.finishedSubject === true}
           label={`${progress.percent}% concluído`}
         />
         <div className={styles.summaryText}>
@@ -142,24 +172,31 @@ export function SubjectDetailPage() {
       {lessons.length > 0 ? (
         <ul className={styles.list}>
           {lessons.map((lesson, index) => {
-            const done = lesson.completedAt !== null;
+            const completed = lesson.completedAt !== null;
+            const popping = done?.lessonId === lesson.id;
 
             return (
               <li key={lesson.id} className={styles.item}>
                 <button
                   type="button"
                   className={styles.toggle}
-                  aria-pressed={done}
-                  onClick={() => void toggleLesson(lesson.id)}
+                  aria-pressed={completed}
+                  onClick={() => handleToggle(lesson)}
                 >
                   <span
-                    className={`${styles.box} ${done ? styles.boxDone : ''}`}
+                    className={[
+                      styles.box,
+                      completed ? styles.boxDone : '',
+                      popping ? styles.boxPop : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     style={{ '--lesson-color': subject.color } as CSSProperties}
                     aria-hidden="true"
                   >
                     <CheckIcon />
                   </span>
-                  <span className={`${styles.title} ${done ? styles.titleDone : ''}`}>
+                  <span className={`${styles.title} ${completed ? styles.titleDone : ''}`}>
                     {lesson.title}
                   </span>
                 </button>
