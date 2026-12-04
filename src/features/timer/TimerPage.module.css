@@ -187,13 +187,26 @@
   height: 18px;
 }
 
+/*
+ * "Comecou" e "Terminou", um embaixo do outro: cada horario tem dois campos e
+ * quatro botoes de 44 px, e os dois lado a lado nao cabem na largura de um
+ * celular. Em tela larga eles voltam a dividir a linha.
+ */
 .manualRow {
   display: flex;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .manualRow > * {
   flex: 1;
+}
+
+@media (min-width: 480px) {
+  .manualRow {
+    flex-direction: row;
+    gap: var(--space-3);
+  }
 }
 
 .sheetText {

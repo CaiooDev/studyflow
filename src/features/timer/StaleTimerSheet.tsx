@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Button } from '../../ui/Button.tsx';
-import { TextField } from '../../ui/TextField.tsx';
+import { TimeField } from '../../ui/TimeField.tsx';
 import type { ActiveTimer } from '../../domain/types.ts';
 import {
   formatDuration,
@@ -61,14 +61,13 @@ export function StaleTimerSheet({ timer, now, onKeepGoing, onFinishAt }: StaleTi
         horário abaixo.
       </p>
 
-      <TextField
+      <TimeField
         label="Parei às"
-        type="time"
-        value={time}
+        defaultValue={time}
         error={error}
-        onChange={(event) => {
-          setTime(event.target.value);
-          setError(null);
+        onChange={(check) => {
+          setTime(check.status === 'ok' ? check.value : '');
+          setError(check.status === 'error' ? check.message : null);
         }}
       />
 

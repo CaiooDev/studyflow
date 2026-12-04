@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Sheet } from '../../ui/Sheet.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextField } from '../../ui/TextField.tsx';
+import { TimeField } from '../../ui/TimeField.tsx';
 import { SubjectChips } from './SubjectChips.tsx';
 import type { Subject } from '../../domain/types.ts';
 import {
@@ -43,8 +44,15 @@ export function ManualSessionSheet({
 
   const [subjectId, setSubjectId] = useState(initialSubjectId);
   const [date, setDate] = useState(() => toDateInputValue(now));
+  /*
+   * Os dois horarios ficam guardados como "HH:mm" quando estao completos, e
+   * como texto vazio enquanto nao estao: assim o resto do painel continua
+   * lendo um horario ou nada, sem saber como ele foi digitado.
+   */
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState(() => toTimeInputValue(now));
+  const [startError, setStartError] = useState<string | null>(null);
+  const [endError, setEndError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const questions = useQuestions();
 
@@ -101,21 +109,22 @@ export function ManualSessionSheet({
         />
 
         <div className={styles.manualRow}>
-          <TextField
+          <TimeField
             label="Começou"
-            type="time"
-            value={startTime}
-            onChange={(event) => {
-              setStartTime(event.target.value);
+            error={startError}
+            onChange={(check) => {
+              setStartTime(check.status === 'ok' ? check.value : '');
+              setStartError(check.status === 'error' ? check.message : null);
               setError(null);
             }}
           />
-          <TextField
+          <TimeField
             label="Terminou"
-            type="time"
-            value={endTime}
-            onChange={(event) => {
-              setEndTime(event.target.value);
+            defaultValue={endTime}
+            error={endError}
+            onChange={(check) => {
+              setEndTime(check.status === 'ok' ? check.value : '');
+              setEndError(check.status === 'error' ? check.message : null);
               setError(null);
             }}
           />
