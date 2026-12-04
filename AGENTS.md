@@ -238,7 +238,34 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   em `supabase/README.md`. O Caio desliga _Confirm email_ em Authentication → Sign In / Providers
   → Email; ligado, o `signup` não devolve sessão e o app avisa exatamente isso.
 
-- **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL, template do
-  e-mail com `{{ .Token }}`, `.env` e as variáveis no Cloudflare). Com isso, testar o caminho completo
-  (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí subir a versão para
-  `2.0.0`.
+- 2026-12-04 — **Navegação no calendário e entrada de horário numérica** (pedido fora da trilha
+  das etapas). A fita da aba Hoje ganhou setas que andam **uma semana** por toque, para trás e para
+  frente sem limite, o mês escrito em cima e o atalho "Voltar para hoje", que só aparece fora de
+  hoje; a fita mostra sempre a semana do dia escolhido. O plano do dia passou a aceitar tarefa
+  escrita à mão em qualquer data, pela folha "Adicionar ao plano". Os três `<input type="time">`
+  ("Começou", "Terminou", "Parei às") viraram o campo `ui/TimeField`: dois campos numéricos
+  `[ HH ] : [ MM ]` com botão de menos e de mais, alvos de 44 px e `inputMode="numeric"`. Regras
+  puras em `domain/timeinput.ts` (23 testes). 281 testes.
+- 2026-12-04 — **Decisões técnicas dessas duas funcionalidades.** A tarefa escrita à mão é o
+  **mesmo** registro `ScheduledReview`, com `source: 'manual'` — não uma tabela nova: assim ela
+  entra no plano do dia, no backup e na sincronização sem nenhum caminho novo. O `source` existe
+  porque sem ele um plano seu apareceria na tela rotulado como "Revisão FSRS". O campo `startTime`
+  é `"HH:mm"` e o dia continua sendo o `scheduledFor` que já existia (meia-noite em ms), em vez de
+  um `scheduledDate` em texto. Versão 6 do Dexie: nenhum dos dois campos é indexado, mas os
+  registros já gravados precisam ganhá-los, senão o leitor desconfiado de `domain/records.ts` os
+  recusaria um por um; registro antigo é sempre `fsrs` e sem hora. No Postgres são duas colunas
+  novas em `scheduled_reviews`, com `alter table ... add column if not exists` no próprio
+  `schema.sql` para quem já tiver rodado o arquivo. O plano agora é lido **por data** (a semana da
+  fita, pelo índice `scheduledFor`, mais as pendentes atrasadas) e não a tabela inteira: com o
+  calendário andando para frente sem limite, puxar tudo cresceria para sempre. O `TimeField` é
+  não-controlado de propósito (`defaultValue`, não `value`) e avisa quem o usa com o estado
+  completo — horário pronto, vazio ou erro —, porque "meio digitado" e "sem horário" precisam ser
+  coisas diferentes. O botão "Iniciar" da tarefa só aparece em hoje: começar agora um cronômetro
+  marcado para a terça que vem estragaria a conta do dia. Os campos "Começou" e "Terminou" ficaram
+  um embaixo do outro no celular — dois horários lado a lado somam oito botões de 44 px e não cabem
+  na largura da tela.
+
+- **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
+  _Confirm email_ desligado, `.env` e as variáveis no Cloudflare). Com isso, testar o caminho
+  completo (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí subir a
+  versão para `2.0.0`.
