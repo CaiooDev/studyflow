@@ -4,17 +4,24 @@ import { Sheet } from '../../ui/Sheet.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextField } from '../../ui/TextField.tsx';
 import { SyncError } from './client.ts';
+import {
+  MIN_PASSWORD_LENGTH,
+  validateEmail,
+  validatePassword,
+  validatePasswordAgain,
+} from './credentials.ts';
 import type { LoginResult } from './useSync.ts';
 import styles from './SyncCard.module.css';
 
 interface LoginSheetProps {
-  askCode: (email: string) => Promise<void>;
-  enter: (email: string, code: string) => Promise<LoginResult>;
+  enter: (email: string, password: string) => Promise<LoginResult>;
+  register: (email: string, password: string) => Promise<LoginResult>;
   onEntered: (result: LoginResult) => void;
   onClose: () => void;
 }
 
-const CODE_LENGTH = 6;
+/** Entrar numa conta que existe, ou criar uma. */
+type Mode = 'in' | 'up';
 
 function describe(error: unknown): string {
   if (error instanceof SyncError) return error.message;
@@ -22,156 +29,144 @@ function describe(error: unknown): string {
 }
 
 /**
- * Login em dois passos: o e-mail e depois o codigo de 6 digitos que chega nele.
+ * Login por e-mail e senha.
  *
- * E codigo, e nao link, de proposito: no iPhone o link do e-mail abre no
- * Safari, fora do app instalado, e a sessao ficaria no lugar errado.
+ * E senha, e nao link nem codigo no e-mail, por um motivo pratico: o plano
+ * gratuito do Supabase nao deixa editar o modelo de e-mail sem um servidor de
+ * e-mail proprio, e o link padrao abre no Safari, fora do app instalado - a
+ * sessao ficaria no lugar errado. Com senha, nada depende de e-mail chegando.
  */
-export function LoginSheet({ askCode, enter, onEntered, onClose }: LoginSheetProps) {
+export function LoginSheet({ enter, register, onEntered, onClose }: LoginSheetProps) {
+  const [mode, setMode] = useState<Mode>('in');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function handleAskCode(event: FormEvent) {
-    event.preventDefault();
+  /** Erro por campo; o da senha tambem recebe a recusa do servidor. */
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [againError, setAgainError] = useState<string | null>(null);
 
-    const clean = email.trim();
-    if (!clean.includes('@')) {
-      setError('Escreva um e-mail válido.');
-      return;
-    }
+  const creating = mode === 'up';
 
-    setBusy(true);
-    setError(null);
-
-    try {
-      await askCode(clean);
-      setStep('code');
-    } catch (problem) {
-      setError(describe(problem));
-    } finally {
-      setBusy(false);
-    }
+  function clearErrors() {
+    setEmailError(null);
+    setPasswordError(null);
+    setAgainError(null);
   }
 
-  async function handleEnter(event: FormEvent) {
+  function switchMode(next: Mode) {
+    setMode(next);
+    setAgain('');
+    clearErrors();
+  }
+
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    const clean = code.trim();
-    if (clean.length !== CODE_LENGTH) {
-      setError(`O código tem ${CODE_LENGTH} dígitos.`);
-      return;
-    }
+    const emailProblem = validateEmail(email);
+    const passwordProblem = validatePassword(password);
+    const againProblem = creating ? validatePasswordAgain(password, again) : null;
+
+    setEmailError(emailProblem);
+    setPasswordError(passwordProblem);
+    setAgainError(againProblem);
+
+    if (emailProblem || passwordProblem || againProblem) return;
 
     setBusy(true);
-    setError(null);
 
-    try {
-      onEntered(await enter(email, clean));
-    } catch (problem) {
-      setError(describe(problem));
-    } finally {
-      setBusy(false);
-    }
+    void (async () => {
+      try {
+        onEntered(await (creating ? register(email, password) : enter(email, password)));
+      } catch (problem) {
+        setPasswordError(describe(problem));
+      } finally {
+        setBusy(false);
+      }
+    })();
   }
 
   return (
-    <Sheet title="Entrar para sincronizar" onClose={onClose}>
-      {step === 'email' ? (
-        <form className={styles.form} onSubmit={(event) => void handleAskCode(event)}>
-          <p className={styles.text}>
-            Enviamos um código de {CODE_LENGTH} dígitos para o seu e-mail. Não precisa de senha.
-          </p>
+    <Sheet title={creating ? 'Criar conta' : 'Entrar para sincronizar'} onClose={onClose}>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <p className={styles.text}>
+          {creating
+            ? 'A conta serve para ter as mesmas matérias, aulas e sessões em todos os seus aparelhos. Guarde a senha: ela é a única forma de entrar.'
+            : 'Entre com a conta que você já criou. O app continua funcionando offline: a nuvem é só uma cópia.'}
+        </p>
 
+        <TextField
+          label="Seu e-mail"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="voce@exemplo.com"
+          value={email}
+          error={emailError}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearErrors();
+          }}
+        />
+
+        <TextField
+          label="Senha"
+          type={reveal ? 'text' : 'password'}
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          autoCapitalize="none"
+          spellCheck={false}
+          value={password}
+          error={passwordError}
+          hint={creating ? `Pelo menos ${MIN_PASSWORD_LENGTH} caracteres.` : undefined}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            clearErrors();
+          }}
+        />
+
+        {creating ? (
           <TextField
-            label="Seu e-mail"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
+            label="Repita a senha"
+            type={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="voce@exemplo.com"
-            value={email}
-            error={error}
+            value={again}
+            error={againError}
             onChange={(event) => {
-              setEmail(event.target.value);
-              setError(null);
+              setAgain(event.target.value);
+              setAgainError(null);
             }}
           />
+        ) : null}
 
-          <div className={styles.actions}>
-            <Button variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button variant="primary" type="submit" disabled={busy}>
-              {busy ? 'Enviando...' : 'Enviar código'}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <form className={styles.form} onSubmit={(event) => void handleEnter(event)}>
-          <p className={styles.text}>
-            Digite o código que chegou em <strong>{email.trim()}</strong>. Ele vale por 1 hora.
-          </p>
+        <button type="button" className={styles.reveal} onClick={() => setReveal(!reveal)}>
+          {reveal ? 'Esconder senha' : 'Mostrar senha'}
+        </button>
 
-          <TextField
-            label="Código"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={CODE_LENGTH}
-            placeholder="000000"
-            className={styles.code}
-            value={code}
-            error={error}
-            onChange={(event) => {
-              // So digitos: colar o codigo do e-mail as vezes traz espacos.
-              setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH));
-              setError(null);
-            }}
-          />
-
-          <div className={styles.actions}>
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setStep('email');
-                setCode('');
-                setError(null);
-              }}
-            >
-              Trocar e-mail
-            </Button>
-            <Button variant="primary" type="submit" disabled={busy}>
-              {busy ? 'Entrando...' : 'Entrar'}
-            </Button>
-          </div>
-
-          <Button
-            variant="ghost"
-            block
-            disabled={busy}
-            onClick={() => {
-              void (async () => {
-                setBusy(true);
-                setError(null);
-                try {
-                  await askCode(email);
-                } catch (problem) {
-                  setError(describe(problem));
-                } finally {
-                  setBusy(false);
-                }
-              })();
-            }}
-          >
-            Reenviar código
+        <div className={styles.actions}>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
           </Button>
-        </form>
-      )}
+          <Button variant="primary" type="submit" disabled={busy}>
+            {busy ? 'Entrando...' : creating ? 'Criar e entrar' : 'Entrar'}
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          className={styles.reveal}
+          disabled={busy}
+          onClick={() => switchMode(creating ? 'in' : 'up')}
+        >
+          {creating ? 'Já tenho conta: entrar' : 'Não tenho conta: criar uma'}
+        </button>
+      </form>
     </Sheet>
   );
 }

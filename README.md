@@ -11,7 +11,7 @@ guardado no próprio aparelho: o app abre e funciona offline.
 **v1.0**, com três funcionalidades novas em cima dela: registro de questões resolvidas por sessão,
 revisões espaçadas pelo algoritmo FSRS e o plano do dia na aba Hoje.
 
-A **sincronização (Etapa 5)** já está escrita: login por código de 6 dígitos no e-mail, envio e
+A **sincronização (Etapa 5)** já está escrita: login por e-mail e senha, envio e
 recebimento por marcador e _last-write-wins_ por registro. Falta ligar num projeto do Supabase —
 o passo a passo está em [`supabase/README.md`](./supabase/README.md). Sem as variáveis do `.env`,
 o app continua 100% local e a tela de sincronização nem aparece.
@@ -58,7 +58,7 @@ não no `npm run dev`.
   do dia e as próximas aulas pendentes.
 - **Tema** claro, escuro ou seguindo o sistema.
 - **Backup** em arquivo JSON: exportar e importar, juntando com o que já existe sem apagar nada.
-- **Sincronização** entre aparelhos (opcional): login por código no e-mail, funciona offline e
+- **Sincronização** entre aparelhos (opcional): login por e-mail e senha, funciona offline e
   sobe o que ficou pendente quando a internet volta.
 
 ## Como instalar no celular

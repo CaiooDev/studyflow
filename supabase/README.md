@@ -20,27 +20,24 @@ estragar nada.
 Depois confira em **Authentication → Policies** que as cinco tabelas aparecem com
 _RLS enabled_. Sem isso, qualquer pessoa com a chave pública leria os dados de todo mundo.
 
-## 3. Trocar o link de login pelo código de 6 dígitos
+## 3. Ligar o login por e-mail e senha
 
-Por padrão o Supabase manda um **link** por e-mail. No iPhone esse link abre no Safari, fora do
-app instalado, e a sessão não chega onde deveria. Por isso o StudyFlow usa **código**.
+No painel: **Authentication → Sign In / Providers → Email**.
 
-No painel: **Authentication → Emails** (ou _Email Templates_) → modelo **Magic Link**. Troque o
-corpo do e-mail por algo assim:
+- _Enable Email provider_: **ligado**;
+- **_Confirm email_: desligado**. Ligado, o Supabase cria a conta mas não devolve a sessão
+  enquanto um link não for clicado no e-mail — e esse link abre no Safari, fora do app
+  instalado, onde a sessão não serve para nada;
+- _Minimum password length_: pode ficar em 6. O app já cobra 8.
 
-```html
-<h2>Seu código do StudyFlow</h2>
-<p>Use este código para entrar:</p>
-<p style="font-size: 28px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
-<p>Ele vale por 1 hora e só pode ser usado uma vez.</p>
-```
+Nada mais precisa ser configurado aqui. O StudyFlow usa **e-mail e senha** justamente para não
+depender de e-mail chegando: no plano gratuito não dá para editar os modelos de e-mail sem um
+servidor de e-mail próprio (_"Set up custom SMTP to edit templates"_).
 
-O que importa é usar `{{ .Token }}` (o código) **em vez de** `{{ .ConfirmationURL }}` (o link).
-
-Em **Authentication → Providers → Email**, deixe ligado:
-
-- _Enable Email provider_;
-- _Confirm email_ pode ficar como está — no login por código, o próprio código já confirma.
+**O que isso custa:** sem e-mail configurado, não existe "esqueci minha senha" dentro do app.
+Guarde a senha. Se ela se perder, o jeito de recuperar é pelo painel do Supabase
+(**Authentication → Users** → o usuário → _Reset password_), e os dados continuam intactos no
+aparelho de qualquer forma — a nuvem é só uma cópia.
 
 ## 4. Pegar as chaves e colocar no `.env`
 

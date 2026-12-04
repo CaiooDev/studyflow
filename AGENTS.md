@@ -24,21 +24,21 @@ O dono do projeto é o **Caio**, estudante de Ciência da Computação (UFRPE, 3
 
 ## Decisões já tomadas (não mudar sem perguntar)
 
-| Tema                           | Decisão                                                                                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Arquitetura                    | **Local-first**: a interface só lê e grava no IndexedDB do aparelho. A nuvem é só sincronização (v2).                                                              |
-| v1 × v2                        | **v1 100% local** (offline, backup por arquivo JSON). Sincronização só na v2.                                                                                      |
-| Build                          | Vite                                                                                                                                                               |
-| Interface                      | React + TypeScript (modo `strict`)                                                                                                                                 |
-| Rotas                          | React Router                                                                                                                                                       |
-| Banco local                    | IndexedDB via **Dexie.js** (`dexie` + `dexie-react-hooks` / `useLiveQuery`)                                                                                        |
-| PWA                            | `vite-plugin-pwa` (Workbox), com aviso "Nova versão disponível — atualizar"                                                                                        |
-| Estilo                         | **CSS puro** com variáveis (design tokens) + **CSS Modules**. Sem Tailwind, sem biblioteca de componentes.                                                         |
-| Gráficos                       | SVG próprio na v1 (sem biblioteca de gráficos)                                                                                                                     |
-| Testes                         | Vitest para a lógica de domínio                                                                                                                                    |
-| Hospedagem                     | **Cloudflare Workers com assets estáticos** (`wrangler.jsonc`, `not_found_handling: single-page-application`), conectado ao repositório do GitHub (`CaiooDev`)     |
-| Sync + login (v2)              | **Supabase** (Postgres + Auth + RLS). Login por **código OTP de 6 dígitos por e-mail** (não usar magic link: no iPhone ele abre no Safari, fora do app instalado). |
-| Sessão que passa da meia-noite | **Dividir entre os dias** no cálculo das estatísticas (a sessão continua sendo um registro só).                                                                    |
+| Tema                           | Decisão                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arquitetura                    | **Local-first**: a interface só lê e grava no IndexedDB do aparelho. A nuvem é só sincronização (v2).                                                                                                                                                                                    |
+| v1 × v2                        | **v1 100% local** (offline, backup por arquivo JSON). Sincronização só na v2.                                                                                                                                                                                                            |
+| Build                          | Vite                                                                                                                                                                                                                                                                                     |
+| Interface                      | React + TypeScript (modo `strict`)                                                                                                                                                                                                                                                       |
+| Rotas                          | React Router                                                                                                                                                                                                                                                                             |
+| Banco local                    | IndexedDB via **Dexie.js** (`dexie` + `dexie-react-hooks` / `useLiveQuery`)                                                                                                                                                                                                              |
+| PWA                            | `vite-plugin-pwa` (Workbox), com aviso "Nova versão disponível — atualizar"                                                                                                                                                                                                              |
+| Estilo                         | **CSS puro** com variáveis (design tokens) + **CSS Modules**. Sem Tailwind, sem biblioteca de componentes.                                                                                                                                                                               |
+| Gráficos                       | SVG próprio na v1 (sem biblioteca de gráficos)                                                                                                                                                                                                                                           |
+| Testes                         | Vitest para a lógica de domínio                                                                                                                                                                                                                                                          |
+| Hospedagem                     | **Cloudflare Workers com assets estáticos** (`wrangler.jsonc`, `not_found_handling: single-page-application`), conectado ao repositório do GitHub (`CaiooDev`)                                                                                                                           |
+| Sync + login (v2)              | **Supabase** (Postgres + Auth + RLS). Login por **e-mail e senha** (`/auth/v1/signup` e `grant_type=password`), sem depender de e-mail chegando: no plano gratuito não dá para editar o modelo de e-mail sem SMTP próprio, e magic link no iPhone abre no Safari, fora do app instalado. |
+| Sessão que passa da meia-noite | **Dividir entre os dias** no cálculo das estatísticas (a sessão continua sendo um registro só).                                                                                                                                                                                          |
 
 ## Estrutura de pastas
 
@@ -223,6 +223,21 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   com aquela tela aberta): ao abrir, ao voltar ao app, quando a internet volta e 5 s depois de uma
   mudança local. Entrar com uma conta diferente da que já usou o aparelho pede confirmação antes de
   limpar os dados locais, em vez de misturar os estudos de duas pessoas.
+- 2026-12-04 — **Login da sincronização mudou de código OTP para e-mail e senha**, por limitação do
+  plano gratuito do Supabase: sem SMTP próprio ele não deixa editar o modelo de e-mail
+  (_"Set up custom SMTP to edit templates"_), então o passo de trocar `{{ .ConfirmationURL }}` por
+  `{{ .Token }}` não existe. Agora são `/auth/v1/signup` e `/auth/v1/token?grant_type=password`,
+  continuando por `fetch` puro — **sem o `@supabase/supabase-js`**, que faria o mesmo par de
+  chamadas. A sessão continua no `localStorage`, que é o que a mantém no app instalado no iPhone.
+  Regras de e-mail e senha em `features/sync/credentials.ts` (mínimo de 8 caracteres, acima do 6
+  do servidor), com 14 testes; as mensagens de erro do Supabase passam por uma tabela de tradução
+  no `client.ts`, para "Invalid login credentials" chegar na tela como "E-mail ou senha
+  incorretos.". A folha de login tem os dois caminhos (entrar / criar conta), repetição da senha
+  na criação e botão de mostrar a senha. **O que isso custa:** sem e-mail configurado não existe
+  "esqueci minha senha" dentro do app — a recuperação é pelo painel do Supabase, e está escrito
+  em `supabase/README.md`. O Caio desliga _Confirm email_ em Authentication → Sign In / Providers
+  → Email; ligado, o `signup` não devolve sessão e o app avisa exatamente isso.
+
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL, template do
   e-mail com `{{ .Token }}`, `.env` e as variáveis no Cloudflare). Com isso, testar o caminho completo
   (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí subir a versão para

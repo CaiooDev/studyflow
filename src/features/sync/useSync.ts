@@ -15,11 +15,12 @@ import { useSyncInfo } from '../../db/hooks.ts';
 import { getSyncState, prepareForUser, wipeLocalData } from '../../db/sync.ts';
 import {
   deleteAccount,
-  requestCode,
+  signIn,
   signOut as signOutRemote,
+  signUp,
   SyncError,
-  verifyCode,
 } from './client.ts';
+import { normalizeEmail } from './credentials.ts';
 import { isSyncConfigured } from './config.ts';
 import { countPending, syncNow } from './engine.ts';
 import type { SyncOutcome } from './engine.ts';
@@ -42,10 +43,10 @@ export interface SyncControls {
   lastSyncAt: number | null;
   error: string | null;
   outcome: SyncOutcome | null;
-  /** Pede o codigo de 6 digitos por e-mail. */
-  askCode: (email: string) => Promise<void>;
-  /** Confere o codigo. `needs-wipe` = o aparelho tem dados de outra conta. */
-  enter: (email: string, code: string) => Promise<LoginResult>;
+  /** Entra numa conta que ja existe. `needs-wipe` = o aparelho tem dados de outra conta. */
+  enter: (email: string, password: string) => Promise<LoginResult>;
+  /** Cria a conta e entra nela. */
+  register: (email: string, password: string) => Promise<LoginResult>;
   /** Limpa o aparelho e assume a conta que acabou de entrar. */
   wipeAndEnter: () => Promise<void>;
   sync: () => Promise<void>;
@@ -91,13 +92,12 @@ export function useSync(): SyncControls {
 
   const sync = useCallback(() => run(false), [run]);
 
-  const askCode = useCallback(async (email: string) => {
-    await requestCode(email.trim().toLowerCase());
-  }, []);
-
-  const enter = useCallback(
-    async (email: string, code: string): Promise<LoginResult> => {
-      const next = await verifyCode(email.trim().toLowerCase(), code.trim());
+  /**
+   * O que vale para os dois caminhos de login: guardar a sessao e decidir se os
+   * dados que ja estao no aparelho sao desta conta ou de outra pessoa.
+   */
+  const adopt = useCallback(
+    async (next: SyncSession): Promise<LoginResult> => {
       setSession(next);
 
       const state = await getSyncState();
@@ -109,6 +109,18 @@ export function useSync(): SyncControls {
       return 'ok';
     },
     [run],
+  );
+
+  const enter = useCallback(
+    async (email: string, password: string): Promise<LoginResult> =>
+      adopt(await signIn(normalizeEmail(email), password)),
+    [adopt],
+  );
+
+  const register = useCallback(
+    async (email: string, password: string): Promise<LoginResult> =>
+      adopt(await signUp(normalizeEmail(email), password)),
+    [adopt],
   );
 
   const wipeAndEnter = useCallback(async () => {
@@ -141,8 +153,8 @@ export function useSync(): SyncControls {
     lastSyncAt,
     error,
     outcome,
-    askCode,
     enter,
+    register,
     wipeAndEnter,
     sync,
     leave,

@@ -43,7 +43,7 @@ export function PrivacyPage() {
         <>
           <Card title="O que vai para a nuvem">
             <p className={styles.text}>
-              Só depois de você entrar com seu e-mail. Aí uma cópia das matérias, aulas, sessões,
+              Só depois de você entrar com e-mail e senha. Aí uma cópia das matérias, aulas, sessões,
               questões e revisões fica num banco de dados no <strong>Supabase</strong>, ligada ao
               seu usuário, para os seus aparelhos verem a mesma coisa.
             </p>
@@ -53,10 +53,12 @@ export function PrivacyPage() {
             </p>
           </Card>
 
-          <Card title="Seu e-mail">
+          <Card title="Seu e-mail e sua senha">
             <p className={styles.text}>
-              O e-mail é usado para uma coisa só: enviar o código de 6 dígitos que faz o login. Não
-              existe lista de novidades, e ele não é passado para ninguém.
+              O e-mail serve para uma coisa só: identificar a sua conta. Não existe lista de
+              novidades, e ele não é passado para ninguém. A senha nunca é guardada como você a
+              digitou: o Supabase guarda só um resumo embaralhado dela, e o app não a mantém depois
+              do login.
             </p>
           </Card>
 

@@ -1,8 +1,8 @@
 /**
  * Conversa com o Supabase por HTTP puro (`fetch`), sem biblioteca.
  *
- * Sao poucos caminhos: pedir o codigo, conferir o codigo, renovar o token,
- * enviar registros (_upsert_), pedir registros e apagar a conta. Escrever isso
+ * Sao poucos caminhos: criar a conta, entrar, renovar o token, enviar
+ * registros (_upsert_), pedir registros e apagar a conta. Escrever isso
  * a mao custa umas 150 linhas e evita somar um pacote de cliente ao app, que e
  * instalado no celular e precisa ser leve.
  *
@@ -29,7 +29,35 @@ const OFFLINE =
 
 const NOT_CONFIGURED = 'A sincronização não está configurada nesta versão do app.';
 
-const NO_SESSION = 'Sua sessão expirou. Entre com seu e-mail de novo.';
+const NO_SESSION = 'Sua sessão expirou. Entre de novo com seu e-mail e senha.';
+
+/**
+ * Mensagens do Supabase vem em ingles. As que a pessoa pode ver sao poucas e
+ * previsiveis, entao viram texto em portugues; o resto passa como veio, que e
+ * melhor do que esconder o motivo da falha.
+ */
+const TRANSLATIONS: readonly [string, string][] = [
+  ['invalid login credentials', 'E-mail ou senha incorretos.'],
+  ['already registered', 'Já existe uma conta com este e-mail. Entre com a senha dela.'],
+  ['user already exists', 'Já existe uma conta com este e-mail. Entre com a senha dela.'],
+  ['password should be at least', 'A senha é curta demais para este projeto.'],
+  ['email not confirmed', 'Este e-mail ainda não foi confirmado no Supabase.'],
+  ['unable to validate email', 'E-mail inválido.'],
+  ['address is invalid', 'E-mail inválido.'],
+  ['invalid refresh token', NO_SESSION],
+  ['refresh token not found', NO_SESSION],
+  ['for security purposes', 'Espere alguns segundos antes de tentar de novo.'],
+  ['signups not allowed', 'Este projeto não está aceitando contas novas.'],
+];
+
+function translate(detail: string): string {
+  const lower = detail.toLowerCase();
+  for (const [needle, text] of TRANSLATIONS) {
+    if (lower.includes(needle)) return text;
+  }
+
+  return detail;
+}
 
 function headers(token?: string): Record<string, string> {
   return {
@@ -75,7 +103,8 @@ async function send(path: string, init: RequestInit): Promise<unknown> {
 
   if (response.ok) return body;
 
-  const detail = readErrorMessage(body);
+  const raw = readErrorMessage(body);
+  const detail = raw === null ? null : translate(raw);
 
   if (response.status === 401 || response.status === 403) {
     throw new SyncError(detail ?? NO_SESSION, true);
@@ -124,21 +153,47 @@ function asSession(body: unknown): SyncSession {
   };
 }
 
-/** Pede o codigo de 6 digitos por e-mail. */
-export async function requestCode(email: string): Promise<void> {
-  await send('/auth/v1/otp', {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ email, create_user: true }),
-  });
+/** Diz se a resposta do login trouxe mesmo uma sessao. */
+function hasTokens(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const token = (body as AuthTokens).access_token;
+
+  return typeof token === 'string' && token !== '';
 }
 
-/** Confere o codigo e devolve a sessao, ja guardada no aparelho. */
-export async function verifyCode(email: string, code: string): Promise<SyncSession> {
-  const body = await send('/auth/v1/verify', {
+/**
+ * Cria a conta e entra.
+ *
+ * Com _Confirm email_ desligado no projeto, o Supabase responde com a sessao
+ * pronta. Ligado, ele responde so com o usuario - e ai nao da para entrar sem
+ * clicar num link no e-mail, que e justamente o que este app evita.
+ */
+export async function signUp(email: string, password: string): Promise<SyncSession> {
+  const body = await send('/auth/v1/signup', {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({ email, token: code, type: 'email' }),
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!hasTokens(body)) {
+    throw new SyncError(
+      'A conta foi criada, mas o projeto está pedindo confirmação por e-mail. Desligue "Confirm email" no Supabase para entrar direto.',
+      true,
+    );
+  }
+
+  const session = asSession(body);
+  writeSession(session);
+
+  return session;
+}
+
+/** Entra numa conta que ja existe. */
+export async function signIn(email: string, password: string): Promise<SyncSession> {
+  const body = await send('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ email, password }),
   });
 
   const session = asSession(body);

@@ -41,11 +41,11 @@ export function SyncCard() {
     return (
       <Card title="Sincronizar">
         <p className={styles.text}>
-          Entre com seu e-mail para ter as mesmas matérias, aulas e sessões no celular e no tablet.
-          O app continua funcionando offline: a nuvem é só uma cópia.
+          Entre com e-mail e senha para ter as mesmas matérias, aulas e sessões no celular e no
+          tablet. O app continua funcionando offline: a nuvem é só uma cópia.
         </p>
         <Button variant="primary" block onClick={() => setLoggingIn(true)}>
-          Entrar com e-mail
+          Entrar ou criar conta
         </Button>
         <Link to="/privacidade" className={styles.link}>
           <span>
@@ -57,8 +57,8 @@ export function SyncCard() {
 
         {loggingIn ? (
           <LoginSheet
-            askCode={sync.askCode}
             enter={sync.enter}
+            register={sync.register}
             onClose={() => setLoggingIn(false)}
             onEntered={(result) => {
               setLoggingIn(false);
