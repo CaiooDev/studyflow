@@ -36,6 +36,23 @@ export function validateEstimatedMinutes(text: string): string | null {
   return null;
 }
 
+/** Titulo de uma tarefa escrita a mao sem materia. */
+export const FREE_STUDY_TITLE = 'Estudo livre';
+
+/**
+ * Titulo da tarefa escrita a mao no plano.
+ *
+ * Escrever o que estudar e opcional: quem marca "Cálculo I" na quinta as 9h ja
+ * disse o suficiente. Sem texto, o titulo e o nome da materia - e, sem materia
+ * nenhuma, "Estudo livre".
+ */
+export function planItemTitle(typed: string, subjectName: string | null): string {
+  const clean = typed.trim();
+  if (clean !== '') return clean;
+
+  return subjectName ?? FREE_STUDY_TITLE;
+}
+
 /** Retencao alvo em texto: 0.9 vira "90%". */
 export function formatRetention(retention: number): string {
   return `${Math.round(retention * 100)}%`;
@@ -53,7 +70,8 @@ export interface PlanItem {
   /** Id do registro de origem: a revisao ou a aula. */
   id: string;
   kind: PlanItemKind;
-  subjectId: string;
+  /** `null` num plano escrito a mao sem materia. */
+  subjectId: string | null;
   title: string;
   /** Minutos reservados (revisao) ou null (aula nova, sem estimativa). */
   estimatedMinutes: number | null;
@@ -125,7 +143,8 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
 
   for (const review of sortedReviews) {
     if (review.deletedAt !== null || review.status === 'skipped') continue;
-    if (!active.has(review.subjectId)) continue;
+    // Plano sem materia nao depende de materia nenhuma existir.
+    if (review.subjectId !== null && !active.has(review.subjectId)) continue;
 
     const scheduledDay = startOfDay(review.scheduledFor);
     const overdue = scheduledDay < day;

@@ -99,7 +99,11 @@ export type ReviewStatus = 'pending' | 'completed' | 'skipped';
 export type ReviewSource = 'fsrs' | 'manual';
 
 export interface ScheduledReview extends SyncableRecord {
-  subjectId: string;
+  /**
+   * Materia da tarefa. `null` so acontece num plano escrito a mao sem materia
+   * ("estudo livre"); revisao do FSRS sempre nasce de uma materia.
+   */
+  subjectId: string | null;
   /** Aula que deu origem a revisao, quando houver. */
   lessonId: string | null;
   /** O que revisar, ja escrito para a tela (ex.: "Aula 03"). */

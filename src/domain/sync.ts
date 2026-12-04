@@ -200,7 +200,7 @@ export function rowToScheduledReview(row: unknown): ScheduledReview | null {
 
   return asScheduledReview({
     ...baseFields(row),
-    subjectId: row.subject_id,
+    subjectId: row.subject_id ?? null,
     lessonId: row.lesson_id ?? null,
     title: row.title,
     scheduledFor: row.scheduled_for,

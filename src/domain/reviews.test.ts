@@ -3,8 +3,10 @@ import {
   buildDayPlan,
   DEFAULT_ESTIMATED_MINUTES,
   formatRetention,
+  FREE_STUDY_TITLE,
   MAX_ESTIMATED_MINUTES,
   parseEstimatedMinutes,
+  planItemTitle,
   validateEstimatedMinutes,
 } from './reviews.ts';
 import type { DayPlanInput, PlanLesson } from './reviews.ts';
@@ -48,6 +50,25 @@ describe('formatRetention', () => {
     expect(formatRetention(0.85)).toBe('85%');
     expect(formatRetention(0.9)).toBe('90%');
     expect(formatRetention(0.95)).toBe('95%');
+  });
+});
+
+describe('planItemTitle', () => {
+  it('usa o que foi escrito, sem espacos em volta', () => {
+    expect(planItemTitle('  Revisar derivadas  ', 'Cálculo I')).toBe('Revisar derivadas');
+  });
+
+  it('sem texto, usa o nome da materia', () => {
+    expect(planItemTitle('', 'Cálculo I')).toBe('Cálculo I');
+    expect(planItemTitle('   ', 'Cálculo I')).toBe('Cálculo I');
+  });
+
+  it('sem texto e sem materia, e estudo livre', () => {
+    expect(planItemTitle('', null)).toBe(FREE_STUDY_TITLE);
+  });
+
+  it('texto escrito ganha da materia', () => {
+    expect(planItemTitle('Lista 3', 'Cálculo I')).toBe('Lista 3');
   });
 });
 
@@ -218,6 +239,16 @@ describe('buildDayPlan', () => {
     const result = plan({ lessons: [lesson('1a', 'outra')] });
 
     expect(result.items).toEqual([]);
+  });
+
+  it('traz o plano sem materia, que nao depende de materia nenhuma existir', () => {
+    const result = plan({
+      reviews: [review({ id: 'livre', subjectId: null, source: 'manual', title: 'Estudo livre' })],
+      subjectIds: [],
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ id: 'livre', subjectId: null, kind: 'plan' });
   });
 
   it('traz o plano escrito a mao num dia futuro', () => {

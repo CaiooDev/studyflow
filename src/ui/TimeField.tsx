@@ -163,7 +163,12 @@ interface PartProps {
   onStep: (delta: number) => void;
 }
 
-/** Uma das duas casas: o campo e os dois botoes. */
+/**
+ * Uma das duas casas: o campo e os dois botoes.
+ *
+ * O campo vazio mostra "--", e nao "00": com zeros, um horario em branco
+ * parecia meia-noite escolhida de proposito.
+ */
 function Part({ id, label, value, invalid, onType, onBlur, onStep }: PartProps) {
   return (
     <div className={styles.part}>
@@ -183,7 +188,7 @@ function Part({ id, label, value, invalid, onType, onBlur, onStep }: PartProps) 
         inputMode="numeric"
         autoComplete="off"
         maxLength={2}
-        placeholder="00"
+        placeholder="--"
         aria-label={label}
         aria-invalid={invalid ? true : undefined}
         value={value}

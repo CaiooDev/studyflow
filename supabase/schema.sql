@@ -90,7 +90,8 @@ create table if not exists public.question_logs (
 create table if not exists public.scheduled_reviews (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  subject_id uuid not null,
+  -- Vazio num plano escrito a mao sem materia ("estudo livre").
+  subject_id uuid,
   lesson_id uuid,
   title text not null,
   scheduled_for bigint not null,
@@ -114,6 +115,8 @@ create table if not exists public.scheduled_reviews (
 alter table public.scheduled_reviews
   add column if not exists start_time text,
   add column if not exists source text not null default 'fsrs';
+
+alter table public.scheduled_reviews alter column subject_id drop not null;
 
 -- O `add column` nao traz a restricao de valores; numa tabela criada agora ela
 -- ja existe com este nome, e ai o bloco nao faz nada.

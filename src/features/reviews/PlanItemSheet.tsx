@@ -9,6 +9,7 @@ import type { Subject } from '../../domain/types.ts';
 import {
   DEFAULT_ESTIMATED_MINUTES,
   parseEstimatedMinutes,
+  planItemTitle,
   validateEstimatedMinutes,
 } from '../../domain/reviews.ts';
 import type { ClockCheck } from '../../domain/timeinput.ts';
@@ -20,10 +21,15 @@ interface PlanItemSheetProps {
   day: number;
   today: number;
   subjects: readonly Subject[];
+  /**
+   * Materia ja escolhida, quando a tela souber de uma. Comecar sem nenhuma e
+   * de proposito na aba Hoje: o titulo da tarefa sai da materia escolhida, e
+   * uma escolha errada por esquecimento batizaria a tarefa errado.
+   */
   initialSubjectId: string | null;
   onClose: () => void;
   onCreate: (values: {
-    subjectId: string;
+    subjectId: string | null;
     title: string;
     startTime: string | null;
     estimatedMinutes: number;
@@ -39,8 +45,9 @@ function capitalize(text: string): string {
  * o de um dia que ja passou.
  *
  * O dia nao e escolhido aqui: ele vem da fita do calendario, que e onde a
- * pessoa ja estava olhando. A hora de comecar e opcional, porque "estudar
- * portugues no sabado" e um plano legitimo sem hora marcada.
+ * pessoa ja estava olhando. So o tempo previsto e obrigatorio: "estudar
+ * portugues no sabado" e um plano legitimo sem hora marcada, e quem escolheu a
+ * materia ja disse o suficiente sem escrever nada no titulo.
  */
 export function PlanItemSheet({
   day,
@@ -55,31 +62,34 @@ export function PlanItemSheet({
   const [clock, setClock] = useState<ClockCheck>({ status: 'empty' });
   const [minutes, setMinutes] = useState(String(DEFAULT_ESTIMATED_MINUTES));
 
-  const [subjectError, setSubjectError] = useState<string | null>(null);
-  const [titleError, setTitleError] = useState<string | null>(null);
   const [timeError, setTimeError] = useState<string | null>(null);
   const [minutesError, setMinutesError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    const clean = title.trim();
     const minutesProblem = validateEstimatedMinutes(minutes);
 
-    setSubjectError(subjectId === null ? 'Escolha a matéria.' : null);
-    setTitleError(clean === '' ? 'Escreva o que você vai estudar.' : null);
     setTimeError(clock.status === 'error' ? clock.message : null);
     setMinutesError(minutesProblem);
 
-    if (subjectId === null || clean === '' || clock.status === 'error' || minutesProblem) return;
+    if (clock.status === 'error' || minutesProblem) return;
+
+    const subject = subjects.find((item) => item.id === subjectId);
 
     onCreate({
       subjectId,
-      title: clean,
+      title: planItemTitle(title, subject?.name ?? null),
       startTime: clock.status === 'ok' ? clock.value : null,
       estimatedMinutes: parseEstimatedMinutes(minutes) ?? DEFAULT_ESTIMATED_MINUTES,
     });
   }
+
+  /** O nome que a tarefa vai ter se ninguem escrever nada. */
+  const placeholderTitle = planItemTitle(
+    '',
+    subjects.find((item) => item.id === subjectId)?.name ?? null,
+  );
 
   const label = isSameDay(day, today) ? 'hoje' : `${formatWeekdayLong(day)}, ${formatDate(day)}`;
 
@@ -88,27 +98,14 @@ export function PlanItemSheet({
       <form className={styles.form} onSubmit={handleSubmit}>
         <p className={styles.day}>{capitalize(label)}</p>
 
-        <div>
-          <SubjectChips
-            subjects={subjects}
-            selectedId={subjectId}
-            onSelect={(next) => {
-              setSubjectId(next);
-              setSubjectError(null);
-            }}
-          />
-          {subjectError ? <p className={styles.error}>{subjectError}</p> : null}
-        </div>
+        <SubjectChips subjects={subjects} selectedId={subjectId} onSelect={setSubjectId} />
 
         <TextField
-          label="O que estudar"
+          label="O que estudar (opcional)"
           value={title}
-          error={titleError}
-          placeholder="Revisar derivadas"
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setTitleError(null);
-          }}
+          placeholder={placeholderTitle}
+          hint="Em branco, a tarefa fica com este nome."
+          onChange={(event) => setTitle(event.target.value)}
         />
 
         <TimeField

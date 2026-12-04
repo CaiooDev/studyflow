@@ -246,6 +246,15 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   ("Começou", "Terminou", "Parei às") viraram o campo `ui/TimeField`: dois campos numéricos
   `[ HH ] : [ MM ]` com botão de menos e de mais, alvos de 44 px e `inputMode="numeric"`. Regras
   puras em `domain/timeinput.ts` (23 testes). 281 testes.
+- 2026-12-04 — **Na folha "Adicionar ao plano", só o tempo previsto é obrigatório.** Escrever o que
+  estudar virou opcional: sem texto, o título é o nome da matéria escolhida e, sem matéria,
+  "Estudo livre" (`planItemTitle`, em `domain/reviews.ts`, com testes). Para isso o `subjectId` de
+  `ScheduledReview` passou a aceitar `null` — como o de `StudySession` já aceitava —, o que mudou o
+  leitor desconfiado, a linha do servidor (`subject_id` sem `not null`) e o filtro de matéria ativa
+  em `buildDayPlan`, que não se aplica a um plano sem matéria. A aba Hoje abre a folha **sem**
+  matéria escolhida: como o título sai dela, uma escolha errada por esquecimento batizaria a tarefa
+  errado. No campo de horário, vazio mostra `--` em vez de `00`, que parecia meia-noite escolhida
+  de propósito.
 - 2026-12-04 — **Decisões técnicas dessas duas funcionalidades.** A tarefa escrita à mão é o
   **mesmo** registro `ScheduledReview`, com `source: 'manual'` — não uma tabela nova: assim ela
   entra no plano do dia, no backup e na sincronização sem nenhum caminho novo. O `source` existe

@@ -47,8 +47,8 @@ export function TodayPlan({
   return (
     <ul className={styles.timeline}>
       {plan.items.map((item) => {
-        const subject = subjectsById.get(item.subjectId);
-        const name = subject?.name ?? 'Matéria';
+        const subject = item.subjectId === null ? undefined : subjectsById.get(item.subjectId);
+        const name = item.subjectId === null ? 'Sem matéria' : (subject?.name ?? 'Matéria');
 
         return (
           <li

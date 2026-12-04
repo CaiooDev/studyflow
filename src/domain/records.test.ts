@@ -97,4 +97,15 @@ describe('asScheduledReview', () => {
   it('descarta o registro com origem desconhecida', () => {
     expect(asScheduledReview({ ...ANTIGO, source: 'outra' })).toBeNull();
   });
+
+  it('aceita o plano sem materia', () => {
+    expect(asScheduledReview({ ...ANTIGO, subjectId: null, source: 'manual' })).toMatchObject({
+      subjectId: null,
+    });
+  });
+
+  it('descarta materia vazia ou que nao e texto', () => {
+    expect(asScheduledReview({ ...ANTIGO, subjectId: '' })).toBeNull();
+    expect(asScheduledReview({ ...ANTIGO, subjectId: 7 })).toBeNull();
+  });
 });

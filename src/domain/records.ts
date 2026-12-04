@@ -199,7 +199,7 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
   if (!isObject(value)) return null;
 
   const base = asSyncable(value);
-  const subjectId = asText(value.subjectId);
+  const subjectId = optionalText(value.subjectId);
   const title = asText(value.title);
   const scheduledFor = asNumber(value.scheduledFor);
   const estimatedMinutes = asNumber(value.estimatedMinutes);
@@ -211,7 +211,7 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
   const startTime = asClockTime(value.startTime);
   const source = asReviewSource(value.source);
 
-  if (!base || subjectId === null || subjectId === '' || title === null) return null;
+  if (!base || subjectId === undefined || subjectId === '' || title === null) return null;
   if (scheduledFor === null || estimatedMinutes === null || status === null) return null;
   if (targetRetention === null || stability === null || difficulty === null) return null;
   if (lessonId === undefined || startTime === undefined || source === undefined) return null;

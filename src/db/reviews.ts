@@ -96,7 +96,8 @@ export async function reopenReview(id: string): Promise<void> {
 }
 
 export interface PlanItemInput {
-  subjectId: string;
+  /** `null` quando a pessoa escolheu "Sem matéria". */
+  subjectId: string | null;
   title: string;
   /** Qualquer instante do dia escolhido no calendario. */
   day: number;

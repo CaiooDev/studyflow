@@ -246,11 +246,9 @@ export function TodayPage() {
           </p>
         )}
 
-        {planData.subjects.length > 0 ? (
-          <Button variant="ghost" block onClick={() => setAdding(true)}>
-            Adicionar ao plano
-          </Button>
-        ) : null}
+        <Button variant="ghost" block onClick={() => setAdding(true)}>
+          Adicionar ao plano
+        </Button>
       </Card>
 
       <section className={styles.hero}>
@@ -319,7 +317,7 @@ export function TodayPage() {
           day={dayStart}
           today={now}
           subjects={planData.subjects}
-          initialSubjectId={planData.subjects[0]?.id ?? null}
+          initialSubjectId={null}
           onClose={() => setAdding(false)}
           onCreate={(values) => {
             void createPlanItem({ ...values, day: dayStart });
