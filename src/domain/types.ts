@@ -95,6 +95,9 @@ export type ReviewStatus = 'pending' | 'completed' | 'skipped';
  * revisao foi agendada (ver `domain/fsrs`): e com eles que o intervalo seguinte
  * e calculado, sem precisar refazer a conta desde a primeira revisao.
  */
+/** Origem de uma tarefa agendada. */
+export type ReviewSource = 'fsrs' | 'manual';
+
 export interface ScheduledReview extends SyncableRecord {
   subjectId: string;
   /** Aula que deu origem a revisao, quando houver. */
@@ -103,6 +106,8 @@ export interface ScheduledReview extends SyncableRecord {
   title: string;
   /** Meia-noite do dia marcado, epoch em milissegundos. */
   scheduledFor: number;
+  /** Hora de comecar, "HH:mm", ou null quando o dia nao tem hora marcada. */
+  startTime: string | null;
   /** Quanto tempo a pessoa reservou para cada revisao. */
   estimatedMinutes: number;
   status: ReviewStatus;
@@ -110,6 +115,12 @@ export interface ScheduledReview extends SyncableRecord {
   targetRetention: number;
   stability: number;
   difficulty: number;
+  /**
+   * Quem marcou esta tarefa: o FSRS, ao concluir uma aula ou uma sessao, ou a
+   * propria pessoa, pelo plano de um dia qualquer no calendario. Sem isso, um
+   * plano escrito a mao apareceria na tela rotulado como "Revisao FSRS".
+   */
+  source: ReviewSource;
 }
 
 /** Id fixo do cronometro em andamento: so existe um por aparelho. */

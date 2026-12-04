@@ -17,6 +17,7 @@ import type {
 } from '../domain/types.ts';
 import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import { sortByNewest } from './sessions.ts';
+import { shiftDay } from '../domain/time.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
 
 export interface SubjectWithProgress {
@@ -107,7 +108,7 @@ export function useSessionsWithSubject(): SessionWithSubject[] | undefined {
 }
 
 export interface PlanData {
-  /** Revisoes ativas, da mais proxima para a mais distante. */
+  /** Revisoes ativas da semana pedida (e as atrasadas), da mais proxima em diante. */
   reviews: ScheduledReview[];
   /** Materias ativas, na ordem da lista. */
   subjects: Subject[];
@@ -116,17 +117,37 @@ export interface PlanData {
 }
 
 /**
- * Tudo que o plano do dia precisa, numa consulta so: as revisoes agendadas, as
- * materias e as aulas. Vem na ordem certa, para `buildDayPlan` nao ter que
- * ordenar nada.
+ * Tudo que o plano do dia precisa: as tarefas agendadas, as materias e as aulas.
+ *
+ * As tarefas sao buscadas **por data**, pelo indice `scheduledFor`, e nao a
+ * tabela inteira: com o calendario andando para frente sem limite, puxar tudo
+ * cresceria para sempre. Vem a semana pedida (que cobre qualquer dia que a fita
+ * mostre) mais as pendentes de antes de hoje, que aparecem atrasadas em hoje.
+ *
+ * `todayStart` e a meia-noite de hoje, nao o instante: assim a consulta nao se
+ * refaz a cada minuto que o relogio da tela avanca.
  */
-export function usePlanData(): PlanData | undefined {
+export function usePlanData(weekStart: number, todayStart: number): PlanData | undefined {
   return useLiveQuery(async () => {
-    const [allReviews, allSubjects, allLessons] = await Promise.all([
-      db.scheduledReviews.toArray(),
+    const weekEnd = shiftDay(weekStart, 7);
+    const todayEnd = shiftDay(todayStart, 1);
+
+    const [weekReviews, overdue, allSubjects, allLessons] = await Promise.all([
+      db.scheduledReviews.where('scheduledFor').between(weekStart, weekEnd, true, false).toArray(),
+      // Atrasadas: pendentes marcadas para antes do fim de hoje, em qualquer dia.
+      db.scheduledReviews
+        .where('[status+scheduledFor]')
+        .between(['pending', 0], ['pending', todayEnd], true, false)
+        .toArray(),
       db.subjects.toArray(),
       db.lessons.toArray(),
     ]);
+
+    // As duas buscas se cruzam na semana atual: o id desempata.
+    const byId = new Map<string, ScheduledReview>();
+    for (const review of [...weekReviews, ...overdue]) {
+      if (review.deletedAt === null) byId.set(review.id, review);
+    }
 
     const subjects = activeInOrder(allSubjects);
 
@@ -138,13 +159,11 @@ export function usePlanData(): PlanData | undefined {
     }
 
     return {
-      reviews: allReviews
-        .filter((review) => review.deletedAt === null)
-        .sort((a, b) => a.scheduledFor - b.scheduledFor),
+      reviews: [...byId.values()].sort((a, b) => a.scheduledFor - b.scheduledFor),
       subjects,
       lessons: subjects.flatMap((subject) => activeInOrder(lessonsBySubject.get(subject.id) ?? [])),
     };
-  }, []);
+  }, [weekStart, todayStart]);
 }
 
 export interface SyncInfo {

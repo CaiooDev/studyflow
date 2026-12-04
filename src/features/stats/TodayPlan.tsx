@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { CheckIcon, PlayIcon } from '../../ui/icons.tsx';
+import { CheckIcon, PlayIcon, TrashIcon } from '../../ui/icons.tsx';
 import type { PlanItem, DayPlan } from '../../domain/reviews.ts';
 import type { Subject } from '../../domain/types.ts';
 import styles from './TodayPlan.module.css';
@@ -12,16 +12,38 @@ interface TodayPlanProps {
   onStart: (item: PlanItem) => void;
   /** Marca a tarefa como concluida (ou volta atras). */
   onToggle: (item: PlanItem) => void;
+  /** Apaga um plano escrito a mao. */
+  onRemove: (item: PlanItem) => void;
+  /**
+   * Se o botao de iniciar aparece. Fora de hoje ele nao faz sentido: comecar
+   * agora um cronometro marcado para a terca que vem so confundiria a conta
+   * do dia.
+   */
+  canStart: boolean;
 }
+
+/** Rotulo de cada tipo de tarefa. */
+const KIND_LABEL: Record<PlanItem['kind'], string> = {
+  review: 'Revisão FSRS',
+  plan: 'Plano',
+  lesson: 'Aula nova',
+};
 
 /**
  * Linha do tempo vertical com as tarefas do dia: as revisoes agendadas pelo
- * FSRS e as aulas pendentes.
+ * FSRS, os planos escritos a mao e as aulas pendentes.
  *
  * A linha que liga as tarefas e feita em CSS (uma borda num pseudo-elemento),
  * sem imagem nem biblioteca.
  */
-export function TodayPlan({ plan, subjectsById, onStart, onToggle }: TodayPlanProps) {
+export function TodayPlan({
+  plan,
+  subjectsById,
+  onStart,
+  onToggle,
+  onRemove,
+  canStart,
+}: TodayPlanProps) {
   return (
     <ul className={styles.timeline}>
       {plan.items.map((item) => {
@@ -41,12 +63,11 @@ export function TodayPlan({ plan, subjectsById, onStart, onToggle }: TodayPlanPr
             <div className={`${styles.card} ${item.done ? styles.cardDone : ''}`}>
               <div className={styles.info}>
                 <div className={styles.badges}>
-                  <span
-                    className={`${styles.badge} ${
-                      item.kind === 'review' ? styles.badgeReview : styles.badgeLesson
-                    }`}
-                  >
-                    {item.kind === 'review' ? 'Revisão FSRS' : 'Aula nova'}
+                  {item.startTime === null ? null : (
+                    <span className={styles.hour}>{item.startTime}</span>
+                  )}
+                  <span className={`${styles.badge} ${styles[kindClass(item.kind)]}`}>
+                    {KIND_LABEL[item.kind]}
                   </span>
                   {item.overdue ? (
                     <span className={`${styles.badge} ${styles.badgeOverdue}`}>Atrasada</span>
@@ -60,7 +81,17 @@ export function TodayPlan({ plan, subjectsById, onStart, onToggle }: TodayPlanPr
               </div>
 
               <div className={styles.actions}>
-                {item.done ? null : (
+                {item.kind === 'plan' ? (
+                  <button
+                    type="button"
+                    className={styles.action}
+                    aria-label={`Apagar ${item.title} de ${name}`}
+                    onClick={() => onRemove(item)}
+                  >
+                    <TrashIcon />
+                  </button>
+                ) : null}
+                {item.done || !canStart ? null : (
                   <button
                     type="button"
                     className={`${styles.action} ${styles.start}`}
@@ -90,4 +121,11 @@ export function TodayPlan({ plan, subjectsById, onStart, onToggle }: TodayPlanPr
       })}
     </ul>
   );
+}
+
+/** Classe do emblema, por tipo de tarefa. */
+function kindClass(kind: PlanItem['kind']): 'badgeReview' | 'badgePlan' | 'badgeLesson' {
+  if (kind === 'review') return 'badgeReview';
+
+  return kind === 'plan' ? 'badgePlan' : 'badgeLesson';
 }

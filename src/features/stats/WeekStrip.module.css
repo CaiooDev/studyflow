@@ -1,6 +1,63 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+}
+
+.month {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* Atalho que aparece so quando o dia mostrado nao e hoje. */
+.todayLink {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.bar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.arrow {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-target);
+  min-height: var(--tap-target);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.arrow:active {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
 .strip {
   display: flex;
-  gap: var(--space-2);
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .day {

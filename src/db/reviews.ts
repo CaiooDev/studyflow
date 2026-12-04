@@ -9,8 +9,14 @@
 import { db } from './db.ts';
 import { createId, now } from './ids.ts';
 import type { ReviewStatus, ScheduledReview } from '../domain/types.ts';
-import { DEFAULT_RETENTION, planReviews } from '../domain/fsrs/index.ts';
-import { shiftDay } from '../domain/time.ts';
+import {
+  DEFAULT_RETENTION,
+  initialDifficulty,
+  initialStability,
+  planReviews,
+  RATING_GOOD,
+} from '../domain/fsrs/index.ts';
+import { shiftDay, startOfDay } from '../domain/time.ts';
 
 /** Quantas revisoes sao agendadas (e mostradas na previa) de uma vez. */
 export const SCHEDULE_AHEAD = 3;
@@ -43,11 +49,13 @@ export async function scheduleReviews(input: ScheduleInput): Promise<ScheduledRe
     lessonId: input.lessonId,
     title: input.title,
     scheduledFor: step.dueAt,
+    startTime: null,
     estimatedMinutes: input.estimatedMinutes,
     status: 'pending',
     targetRetention: input.targetRetention ?? DEFAULT_RETENTION,
     stability: step.state.stability,
     difficulty: step.state.difficulty,
+    source: 'fsrs',
     createdAt: timestamp,
     updatedAt: timestamp,
     deletedAt: null,
@@ -85,6 +93,56 @@ export async function completeReview(id: string): Promise<void> {
 /** Volta a revisao para pendente (desfazer). */
 export async function reopenReview(id: string): Promise<void> {
   await setStatus(id, 'pending');
+}
+
+export interface PlanItemInput {
+  subjectId: string;
+  title: string;
+  /** Qualquer instante do dia escolhido no calendario. */
+  day: number;
+  /** Hora de comecar, "HH:mm", ou null. */
+  startTime: string | null;
+  estimatedMinutes: number;
+}
+
+/**
+ * Tarefa escrita a mao no plano de um dia qualquer - passado ou futuro.
+ *
+ * E o mesmo registro das revisoes do FSRS, com `source: 'manual'`: assim ela
+ * entra no plano do dia, no backup e na sincronizacao sem nenhum caminho novo.
+ * A estabilidade e a dificuldade sao as iniciais do FSRS, para o dia em que
+ * esta tarefa virar o ponto de partida de um agendamento de verdade.
+ */
+export async function createPlanItem(input: PlanItemInput): Promise<ScheduledReview> {
+  const timestamp = now();
+
+  const record: ScheduledReview = {
+    id: createId(),
+    subjectId: input.subjectId,
+    lessonId: null,
+    title: input.title,
+    scheduledFor: startOfDay(input.day),
+    startTime: input.startTime,
+    estimatedMinutes: input.estimatedMinutes,
+    status: 'pending',
+    targetRetention: DEFAULT_RETENTION,
+    stability: initialStability(RATING_GOOD),
+    difficulty: initialDifficulty(RATING_GOOD),
+    source: 'manual',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+  };
+
+  await db.scheduledReviews.add(record);
+
+  return record;
+}
+
+/** Exclusao mole de uma tarefa agendada, como no resto do app. */
+export async function removeReview(id: string): Promise<void> {
+  const timestamp = now();
+  await db.scheduledReviews.update(id, { deletedAt: timestamp, updatedAt: timestamp });
 }
 
 /** Se a aula ja tem revisao pendente, nao vale oferecer agendamento de novo. */

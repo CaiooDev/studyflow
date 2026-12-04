@@ -122,11 +122,13 @@ export function scheduledReviewToRow(review: ScheduledReview, userId: string): R
     lesson_id: review.lessonId,
     title: review.title,
     scheduled_for: review.scheduledFor,
+    start_time: review.startTime,
     estimated_minutes: review.estimatedMinutes,
     status: review.status,
     target_retention: review.targetRetention,
     stability: review.stability,
     difficulty: review.difficulty,
+    source: review.source,
   };
 }
 
@@ -202,11 +204,13 @@ export function rowToScheduledReview(row: unknown): ScheduledReview | null {
     lessonId: row.lesson_id ?? null,
     title: row.title,
     scheduledFor: row.scheduled_for,
+    startTime: row.start_time ?? null,
     estimatedMinutes: row.estimated_minutes,
     status: row.status,
     targetRetention: row.target_retention,
     stability: row.stability,
     difficulty: row.difficulty,
+    source: row.source ?? 'fsrs',
   });
 }
 

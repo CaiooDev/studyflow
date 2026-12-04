@@ -11,9 +11,11 @@
  * tem o `updatedAt` maior (_last-write-wins_). E a mesma regra para o backup em
  * arquivo e para a sincronizacao na nuvem.
  */
+import { isClockTime } from './timeinput.ts';
 import type {
   Lesson,
   QuestionLog,
+  ReviewSource,
   ReviewStatus,
   ScheduledReview,
   StudySession,
@@ -174,6 +176,25 @@ export function asReviewStatus(value: unknown): ReviewStatus | null {
   return value === 'pending' || value === 'completed' || value === 'skipped' ? value : null;
 }
 
+/**
+ * Hora de comecar, "HH:mm". Ausente vira `null`: e assim que um registro
+ * gravado antes de o campo existir (ou um arquivo de backup antigo) continua
+ * sendo lido. Texto que nao e horario, isso sim, estraga o registro.
+ */
+export function asClockTime(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') return undefined;
+
+  return isClockTime(value) ? value : undefined;
+}
+
+/** Origem da tarefa. Ausente e sempre `fsrs`: o plano a mao nao existia antes. */
+export function asReviewSource(value: unknown): ReviewSource | undefined {
+  if (value === null || value === undefined) return 'fsrs';
+
+  return value === 'fsrs' || value === 'manual' ? value : undefined;
+}
+
 export function asScheduledReview(value: unknown): ScheduledReview | null {
   if (!isObject(value)) return null;
 
@@ -187,11 +208,13 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
   const stability = asNumber(value.stability);
   const difficulty = asNumber(value.difficulty);
   const lessonId = optionalText(value.lessonId);
+  const startTime = asClockTime(value.startTime);
+  const source = asReviewSource(value.source);
 
   if (!base || subjectId === null || subjectId === '' || title === null) return null;
   if (scheduledFor === null || estimatedMinutes === null || status === null) return null;
   if (targetRetention === null || stability === null || difficulty === null) return null;
-  if (lessonId === undefined) return null;
+  if (lessonId === undefined || startTime === undefined || source === undefined) return null;
 
   return {
     ...base,
@@ -199,11 +222,13 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
     lessonId,
     title,
     scheduledFor,
+    startTime,
     estimatedMinutes,
     status,
     targetRetention,
     stability,
     difficulty,
+    source,
   };
 }
 

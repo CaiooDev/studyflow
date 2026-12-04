@@ -94,16 +94,38 @@ create table if not exists public.scheduled_reviews (
   lesson_id uuid,
   title text not null,
   scheduled_for bigint not null,
+  -- Hora de comecar, "HH:mm". Vazio = tarefa do dia, sem hora marcada.
+  start_time text,
   estimated_minutes integer not null check (estimated_minutes > 0),
   status text not null check (status in ('pending', 'completed', 'skipped')),
   target_retention double precision not null,
   stability double precision not null,
   difficulty double precision not null,
+  -- Quem marcou: o FSRS ou a propria pessoa, pelo plano de um dia.
+  source text not null default 'fsrs' check (source in ('fsrs', 'manual')),
   created_at bigint not null,
   updated_at bigint not null,
   deleted_at bigint,
   server_updated_at timestamptz not null default now()
 );
+
+-- Colunas acrescentadas depois da primeira versao do arquivo: quem rodou o
+-- schema antes delas existirem ganha as duas aqui, sem perder nada.
+alter table public.scheduled_reviews
+  add column if not exists start_time text,
+  add column if not exists source text not null default 'fsrs';
+
+-- O `add column` nao traz a restricao de valores; numa tabela criada agora ela
+-- ja existe com este nome, e ai o bloco nao faz nada.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'scheduled_reviews_source_check'
+  ) then
+    alter table public.scheduled_reviews
+      add constraint scheduled_reviews_source_check check (source in ('fsrs', 'manual'));
+  end if;
+end $$;
 
 -- ------------------------------------------------- carimbo do servidor
 

@@ -157,6 +157,11 @@ export function weekDays(ts: number): number[] {
   return Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
 }
 
+/** Mes e ano por extenso, minusculo: "marco de 2026". */
+export function formatMonthYear(ts: number): string {
+  return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(ts);
+}
+
 /** Dia da semana curto e minusculo, para rotulos de grafico: "seg", "ter". */
 export function formatWeekdayShort(ts: number): string {
   const text = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(ts);

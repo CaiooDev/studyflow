@@ -76,6 +76,31 @@ export class StudyFlowDatabase extends Dexie {
     this.version(5).stores({
       syncState: 'id',
     });
+
+    /*
+     * Versao 6: hora de comecar e origem da tarefa agendada.
+     *
+     * Nenhum dos dois campos e indexado, entao a tabela nao muda de forma - mas
+     * os registros que ja estao gravados precisam ganhar os campos, senao o
+     * leitor desconfiado do backup e da sincronizacao recusaria cada um deles.
+     * Tarefa antiga e sempre do FSRS: o plano a mao nao existia antes.
+     */
+    this.version(6)
+      // A tabela e repetida igual de proposito: a forma dela nao muda, e o que
+      // interessa aqui e o `upgrade`.
+      .stores({
+        scheduledReviews:
+          'id, subjectId, lessonId, scheduledFor, status, updatedAt, [status+scheduledFor]',
+      })
+      .upgrade((tx) =>
+        tx
+          .table<Record<string, unknown>>('scheduledReviews')
+          .toCollection()
+          .modify((review) => {
+            review.startTime ??= null;
+            review.source ??= 'fsrs';
+          }),
+      );
   }
 }
 

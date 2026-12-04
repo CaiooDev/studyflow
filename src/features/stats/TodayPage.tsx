@@ -16,7 +16,7 @@ import {
 } from '../../db/hooks.ts';
 import { startTimer } from '../../db/timer.ts';
 import { toggleLesson } from '../../db/lessons.ts';
-import { completeReview, reopenReview } from '../../db/reviews.ts';
+import { completeReview, createPlanItem, removeReview, reopenReview } from '../../db/reviews.ts';
 import { closeTimer } from '../../domain/timer.ts';
 import {
   countBetween,
@@ -37,7 +37,9 @@ import {
   SECOND_MS,
   shiftDay,
   startOfDay,
+  startOfWeek,
 } from '../../domain/time.ts';
+import { PlanItemSheet } from '../reviews/PlanItemSheet.tsx';
 import { WelcomeSheet } from '../settings/WelcomeSheet.tsx';
 import { markWelcomeSeen, welcomeSeen } from '../settings/welcome.ts';
 import { StatTile } from './StatTile.tsx';
@@ -61,7 +63,6 @@ export function TodayPage() {
   const timer = useActiveTimer();
   const history = useSessionsWithSubject();
   const subjectsWithProgress = useSubjectsWithProgress();
-  const planData = usePlanData();
   const navigate = useNavigate();
 
   /**
@@ -70,6 +71,9 @@ export function TodayPage() {
    * da meia-noite aberto.
    */
   const [chosenDay, setChosenDay] = useState<number | null>(null);
+
+  /** Folha de escrever uma tarefa no plano do dia que esta na tela. */
+  const [adding, setAdding] = useState(false);
 
   /** Boas-vindas: aparecem uma vez, na primeira abertura do app. */
   const [welcomeDone, setWelcomeDone] = useState(() => welcomeSeen());
@@ -83,6 +87,19 @@ export function TodayPage() {
   // Com o cronometro rodando, a linha "em andamento" precisa acompanhar; sem
   // ele, o relogio so serve para a virada do dia chegar na tela.
   const now = useNow(true, running ? SECOND_MS : MINUTE_MS);
+
+  const shownDay = chosenDay ?? now;
+  const isToday = isSameDay(shownDay, now);
+
+  const dayStart = startOfDay(shownDay);
+  const dayEnd = shiftDay(dayStart, 1);
+
+  /*
+   * As tarefas vem do banco por data: a semana que a fita mostra, mais as
+   * atrasadas. A meia-noite de hoje (e nao o instante) e o segundo argumento,
+   * senao a consulta se refaria a cada minuto do relogio da tela.
+   */
+  const planData = usePlanData(startOfWeek(shownDay), startOfDay(now));
 
   const settings = <IconButton label="Ajustes" to="/ajustes" icon={<SettingsIcon />} />;
 
@@ -128,12 +145,6 @@ export function TodayPage() {
     );
   }
 
-  const shownDay = chosenDay ?? now;
-  const isToday = isSameDay(shownDay, now);
-
-  const dayStart = startOfDay(shownDay);
-  const dayEnd = shiftDay(dayStart, 1);
-
   const dayMs = dayTotal(sessions, shownDay);
   const daySessions = countBetween(sessions, dayStart, dayEnd);
   const byDay = totalsBySubject(sessions, dayStart, dayEnd);
@@ -171,6 +182,16 @@ export function TodayPage() {
     void (item.done ? reopenReview(item.id) : completeReview(item.id));
   }
 
+  function handleRemove(item: PlanItem) {
+    void removeReview(item.id);
+  }
+
+  /** Anda semanas na fita. Cair em hoje volta a ser "hoje", nao uma data fixa. */
+  function handleShiftWeek(weeks: number) {
+    const next = shiftDay(shownDay, weeks * 7);
+    setChosenDay(isSameDay(next, now) ? null : next);
+  }
+
   const week = lastDaysRange(now, 7);
   const weekMs = totalBetween(sessions, week.from, week.to);
 
@@ -197,6 +218,8 @@ export function TodayPage() {
         today={now}
         marked={markedDays}
         onSelect={(day) => setChosenDay(isSameDay(day, now) ? null : day)}
+        onShiftWeek={handleShiftWeek}
+        onToday={() => setChosenDay(null)}
       />
 
       <Card title={isToday ? 'Seu plano de hoje' : `Seu plano de ${formatDate(shownDay)}`}>
@@ -211,15 +234,23 @@ export function TodayPage() {
               subjectsById={subjectsById}
               onStart={handleStart}
               onToggle={handleToggle}
+              onRemove={handleRemove}
+              canStart={isToday}
             />
           </>
         ) : (
           <p className={styles.planEmpty}>
             {isToday
-              ? 'Nada agendado para hoje. Conclua uma aula ou uma sessão para o app sugerir revisões espaçadas.'
-              : 'Nenhuma revisão agendada para este dia.'}
+              ? 'Nada agendado para hoje. Conclua uma aula ou uma sessão para o app sugerir revisões espaçadas, ou escreva uma tarefa abaixo.'
+              : 'Nada marcado para este dia. Você pode escrever uma tarefa aqui.'}
           </p>
         )}
+
+        {planData.subjects.length > 0 ? (
+          <Button variant="ghost" block onClick={() => setAdding(true)}>
+            Adicionar ao plano
+          </Button>
+        ) : null}
       </Card>
 
       <section className={styles.hero}>
@@ -282,6 +313,20 @@ export function TodayPage() {
       <Button variant="ghost" block onClick={() => void navigate('/estatisticas')}>
         Ver estatísticas
       </Button>
+
+      {adding ? (
+        <PlanItemSheet
+          day={dayStart}
+          today={now}
+          subjects={planData.subjects}
+          initialSubjectId={planData.subjects[0]?.id ?? null}
+          onClose={() => setAdding(false)}
+          onCreate={(values) => {
+            void createPlanItem({ ...values, day: dayStart });
+            setAdding(false);
+          }}
+        />
+      ) : null}
 
       {welcome}
     </Page>

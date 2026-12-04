@@ -63,11 +63,13 @@ function review(over: Partial<ScheduledReview> = {}): ScheduledReview {
     lessonId: null,
     title: 'Aula 01',
     scheduledFor: DIA,
+    startTime: null,
     estimatedMinutes: 20,
     status: 'pending',
     targetRetention: 0.9,
     stability: 3.17,
     difficulty: 5.28,
+    source: 'fsrs',
     createdAt: 1,
     updatedAt: 1,
     deletedAt: null,
@@ -216,5 +218,74 @@ describe('buildDayPlan', () => {
     const result = plan({ lessons: [lesson('1a', 'outra')] });
 
     expect(result.items).toEqual([]);
+  });
+
+  it('traz o plano escrito a mao num dia futuro', () => {
+    const futuro = shiftDay(DIA, 4);
+    const result = buildDayPlan({
+      day: futuro,
+      today: HOJE,
+      reviews: [review({ id: 'p1', scheduledFor: futuro, source: 'manual', startTime: '09:05' })],
+      lessons: [],
+      subjectIds: ['s1'],
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ id: 'p1', kind: 'plan', startTime: '09:05' });
+  });
+
+  it('traz o plano escrito a mao num dia que passou, sem marcar como atrasado', () => {
+    const passado = shiftDay(DIA, -3);
+    const result = buildDayPlan({
+      day: passado,
+      today: HOJE,
+      reviews: [review({ id: 'p1', scheduledFor: passado, source: 'manual' })],
+      lessons: [],
+      subjectIds: ['s1'],
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.overdue).toBe(false);
+  });
+
+  it('poe as tarefas com hora marcada na ordem do relogio', () => {
+    const result = plan({
+      reviews: [
+        review({ id: 'b', startTime: '14:00' }),
+        review({ id: 'a', startTime: '08:30' }),
+        review({ id: 'c', startTime: '09:05' }),
+      ],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('deixa as tarefas sem hora depois das com hora', () => {
+    const result = plan({
+      reviews: [review({ id: 'sem' }), review({ id: 'com', startTime: '23:00' })],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['com', 'sem']);
+  });
+
+  it('poe as aulas pendentes depois das tarefas agendadas', () => {
+    const result = plan({
+      reviews: [review({ id: 'r1' })],
+      lessons: [lesson('1a', 's1')],
+    });
+
+    expect(result.items.map((item) => item.kind)).toEqual(['review', 'lesson']);
+  });
+
+  it('a tarefa concluida continua no fim, mesmo com hora cedo', () => {
+    const result = plan({
+      reviews: [
+        review({ id: 'feita', startTime: '06:00', status: 'completed' }),
+        review({ id: 'aberta', startTime: '22:00' }),
+      ],
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(['aberta', 'feita']);
+    expect(result.done).toBe(1);
   });
 });

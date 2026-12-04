@@ -5,6 +5,7 @@
  */
 import type { ScheduledReview } from './types.ts';
 import { shiftDay, startOfDay } from './time.ts';
+import { splitTime } from './timeinput.ts';
 
 /** Minutos sugeridos por revisao, quando a pessoa nao mexe no campo. */
 export const DEFAULT_ESTIMATED_MINUTES = 20;
@@ -42,8 +43,11 @@ export function formatRetention(retention: number): string {
 
 // -------------------------------------------------------- plano de um dia
 
-/** De onde a tarefa veio: uma revisao agendada ou uma aula ainda pendente. */
-export type PlanItemKind = 'review' | 'lesson';
+/**
+ * De onde a tarefa veio: uma revisao marcada pelo FSRS, um plano escrito a mao
+ * no calendario, ou uma aula ainda pendente da materia.
+ */
+export type PlanItemKind = 'review' | 'plan' | 'lesson';
 
 export interface PlanItem {
   /** Id do registro de origem: a revisao ou a aula. */
@@ -53,6 +57,8 @@ export interface PlanItem {
   title: string;
   /** Minutos reservados (revisao) ou null (aula nova, sem estimativa). */
   estimatedMinutes: number | null;
+  /** Hora de comecar, "HH:mm", quando a tarefa tem hora marcada. */
+  startTime: string | null;
   done: boolean;
   /** Revisao que ficou para tras: estava marcada para um dia anterior. */
   overdue: boolean;
@@ -100,6 +106,7 @@ export const DEFAULT_LESSON_LIMIT = 3;
  * - revisao pendente de um dia que passou aparece em **hoje**, marcada como
  *   atrasada, e nao no dia em que foi marcada (senao ela desapareceria);
  * - aula pendente so entra no plano de hoje - ela nao tem dia marcado;
+ * - tarefa com hora marcada vem antes das sem hora, na ordem do relogio;
  * - o que ja foi concluido continua na lista, no fim, para o contador do
  *   cabecalho ("2 de 5") fazer sentido;
  * - revisao dispensada (`skipped`) sai da lista.
@@ -110,7 +117,8 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
   const isToday = day === startOfDay(input.today);
   const limit = input.lessonLimit ?? DEFAULT_LESSON_LIMIT;
 
-  const pending: PlanItem[] = [];
+  const pendingReviews: PlanItem[] = [];
+  const pendingLessons: PlanItem[] = [];
   const finished: PlanItem[] = [];
 
   const sortedReviews = [...input.reviews].sort((a, b) => a.scheduledFor - b.scheduledFor);
@@ -128,17 +136,21 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
 
     const item: PlanItem = {
       id: review.id,
-      kind: 'review',
+      kind: review.source === 'manual' ? 'plan' : 'review',
       subjectId: review.subjectId,
       title: review.title,
       estimatedMinutes: review.estimatedMinutes,
+      startTime: review.startTime,
       done: review.status === 'completed',
       overdue,
     };
 
     if (item.done) finished.push(item);
-    else pending.push(item);
+    else pendingReviews.push(item);
   }
+
+  // Quem tem hora marcada vem primeiro, na ordem do relogio.
+  pendingReviews.sort(byStartTime);
 
   if (isToday) {
     const dayEnd = shiftDay(day, 1);
@@ -156,20 +168,41 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
 
     // Uma aula nova por materia, na ordem das materias, ate o limite.
     for (const subjectId of input.subjectIds) {
-      if (pending.filter((item) => item.kind === 'lesson').length >= limit) break;
+      if (pendingLessons.length >= limit) break;
       if (used.has(subjectId)) continue;
 
       const next = input.lessons.find(
         (lesson) => lesson.subjectId === subjectId && lesson.completedAt === null,
       );
 
-      if (next) pending.push(toLessonItem(next, false));
+      if (next) pendingLessons.push(toLessonItem(next, false));
     }
   }
 
-  const items = [...pending, ...finished];
+  const items = [...pendingReviews, ...pendingLessons, ...finished];
 
   return { items, done: finished.length, total: items.length };
+}
+
+/** Minutos desde a meia-noite, ou `null` quando a tarefa nao tem hora. */
+function minuteOfDay(item: PlanItem): number | null {
+  if (item.startTime === null) return null;
+
+  const parts = splitTime(item.startTime);
+
+  return parts === null ? null : parts.hour * 60 + parts.minute;
+}
+
+/** Com hora marcada primeiro, na ordem do relogio; sem hora, no fim. */
+function byStartTime(a: PlanItem, b: PlanItem): number {
+  const first = minuteOfDay(a);
+  const second = minuteOfDay(b);
+
+  if (first === null && second === null) return 0;
+  if (first === null) return 1;
+  if (second === null) return -1;
+
+  return first - second;
 }
 
 function toLessonItem(lesson: PlanLesson, done: boolean): PlanItem {
@@ -179,6 +212,7 @@ function toLessonItem(lesson: PlanLesson, done: boolean): PlanItem {
     subjectId: lesson.subjectId,
     title: lesson.title,
     estimatedMinutes: null,
+    startTime: null,
     done,
     overdue: false,
   };
