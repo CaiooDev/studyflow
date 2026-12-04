@@ -126,6 +126,7 @@ describe('checkClock', () => {
   it('cobra a hora quando so o minuto foi escrito', () => {
     expect(checkClock('', '30')).toEqual({
       status: 'error',
+      kind: 'blank',
       field: 'hour',
       message: 'Escreva a hora.',
     });
@@ -134,6 +135,7 @@ describe('checkClock', () => {
   it('cobra o minuto quando so a hora foi escrita', () => {
     expect(checkClock('8', '')).toEqual({
       status: 'error',
+      kind: 'blank',
       field: 'minute',
       message: 'Escreva os minutos.',
     });
@@ -142,11 +144,13 @@ describe('checkClock', () => {
   it('avisa a faixa de cada casa', () => {
     expect(checkClock('24', '00')).toEqual({
       status: 'error',
+      kind: 'range',
       field: 'hour',
       message: 'A hora vai de 00 a 23.',
     });
     expect(checkClock('10', '60')).toEqual({
       status: 'error',
+      kind: 'range',
       field: 'minute',
       message: 'Os minutos vão de 00 a 59.',
     });
@@ -154,5 +158,10 @@ describe('checkClock', () => {
 
   it('reclama primeiro da hora, quando as duas estao erradas', () => {
     expect(checkClock('99', '99')).toMatchObject({ field: 'hour' });
+  });
+
+  it('separa campo vazio de valor impossivel', () => {
+    expect(checkClock('', '30')).toMatchObject({ kind: 'blank' });
+    expect(checkClock('99', '30')).toMatchObject({ kind: 'range' });
   });
 });

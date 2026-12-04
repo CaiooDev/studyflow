@@ -67,7 +67,8 @@ export function StaleTimerSheet({ timer, now, onKeepGoing, onFinishAt }: StaleTi
         error={error}
         onChange={(check) => {
           setTime(check.status === 'ok' ? check.value : '');
-          setError(check.status === 'error' ? check.message : null);
+          // Vazio nao e erro aqui: o aviso vem ao tentar encerrar.
+          setError(check.status === 'error' && check.kind === 'range' ? check.message : null);
         }}
       />
 

@@ -81,9 +81,7 @@ export function PlanItemSheet({
     });
   }
 
-  const label = isSameDay(day, today)
-    ? 'hoje'
-    : `${formatWeekdayLong(day)}, ${formatDate(day)}`;
+  const label = isSameDay(day, today) ? 'hoje' : `${formatWeekdayLong(day)}, ${formatDate(day)}`;
 
   return (
     <Sheet title="Adicionar ao plano" onClose={onClose}>
@@ -119,7 +117,8 @@ export function PlanItemSheet({
           hint="Deixe em branco para uma tarefa sem hora marcada."
           onChange={(next) => {
             setClock(next);
-            setTimeError(null);
+            // Hora impossivel avisa na hora; campo vazio, so ao adicionar.
+            setTimeError(next.status === 'error' && next.kind === 'range' ? next.message : null);
           }}
         />
 

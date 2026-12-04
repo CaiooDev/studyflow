@@ -114,7 +114,10 @@ export function ManualSessionSheet({
             error={startError}
             onChange={(check) => {
               setStartTime(check.status === 'ok' ? check.value : '');
-              setStartError(check.status === 'error' ? check.message : null);
+              // Campo ainda vazio nao e erro: quem apagou a hora vai redigitar.
+              setStartError(
+                check.status === 'error' && check.kind === 'range' ? check.message : null,
+              );
               setError(null);
             }}
           />
@@ -124,7 +127,9 @@ export function ManualSessionSheet({
             error={endError}
             onChange={(check) => {
               setEndTime(check.status === 'ok' ? check.value : '');
-              setEndError(check.status === 'error' ? check.message : null);
+              setEndError(
+                check.status === 'error' && check.kind === 'range' ? check.message : null,
+              );
               setError(null);
             }}
           />

@@ -74,10 +74,17 @@ export function isClockTime(value: unknown): boolean {
   return typeof value === 'string' && splitTime(value) !== null;
 }
 
-/** O que os dois campos juntos dizem, no mesmo formato das questoes. */
+/**
+ * O que os dois campos juntos dizem, no mesmo formato das questoes.
+ *
+ * O erro vem com `kind` porque os dois casos pedem tratamento diferente na
+ * tela: `range` e um valor impossivel (hora 25) e vale avisar na hora, enquanto
+ * `blank` e so um campo ainda vazio - quem apagou a hora para digitar outra nao
+ * precisa ver vermelho no meio do caminho.
+ */
 export type ClockCheck =
   | { status: 'empty' }
-  | { status: 'error'; field: 'hour' | 'minute'; message: string }
+  | { status: 'error'; kind: 'blank' | 'range'; field: 'hour' | 'minute'; message: string }
   | { status: 'ok'; value: string; hour: number; minute: number };
 
 /**
@@ -91,21 +98,31 @@ export function checkClock(hourText: string, minuteText: string): ClockCheck {
   if (hourBlank && minuteBlank) return { status: 'empty' };
 
   if (hourBlank) {
-    return { status: 'error', field: 'hour', message: 'Escreva a hora.' };
+    return { status: 'error', kind: 'blank', field: 'hour', message: 'Escreva a hora.' };
   }
 
   const hour = parseClockPart(hourText, MAX_HOUR);
   if (hour === null) {
-    return { status: 'error', field: 'hour', message: `A hora vai de 00 a ${MAX_HOUR}.` };
+    return {
+      status: 'error',
+      kind: 'range',
+      field: 'hour',
+      message: `A hora vai de 00 a ${MAX_HOUR}.`,
+    };
   }
 
   if (minuteBlank) {
-    return { status: 'error', field: 'minute', message: 'Escreva os minutos.' };
+    return { status: 'error', kind: 'blank', field: 'minute', message: 'Escreva os minutos.' };
   }
 
   const minute = parseClockPart(minuteText, MAX_MINUTE);
   if (minute === null) {
-    return { status: 'error', field: 'minute', message: `Os minutos vão de 00 a ${MAX_MINUTE}.` };
+    return {
+      status: 'error',
+      kind: 'range',
+      field: 'minute',
+      message: `Os minutos vão de 00 a ${MAX_MINUTE}.`,
+    };
   }
 
   return { status: 'ok', value: composeTime(hour, minute), hour, minute };
