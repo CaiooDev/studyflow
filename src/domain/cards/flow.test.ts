@@ -1,0 +1,444 @@
+/**
+ * O caminho completo dos cartoes, de ponta a ponta, so com as funcoes puras:
+ * importar um arquivo do Anki, montar a fila do dia, responder a sessao com
+ * dois e com quatro botoes, exportar de volta e reimportar, e passar tudo pelo
+ * backup em JSON.
+ *
+ * Os testes dos outros arquivos olham uma peca cada; este olha a costura. E
+ * ele que responde "o Caio consegue trazer o glossario dele e revisar sem
+ * perder nada?", que e a pergunta que importa.
+ *
+ * O que fica de fora e so o IndexedDB: a gravacao de verdade (`db/cards.ts`) e
+ * uma camada fina em cima destas funcoes, e so o aparelho pode testar.
+ */
+import { describe, expect, it } from 'vitest';
+import { buildBackup, parseBackup } from '../backup.ts';
+import type { BackupData } from '../backup.ts';
+import { mergeRecords } from '../records.ts';
+import { DAY_MS, startOfDay } from '../time.ts';
+import type { Card, CardRating, ReviewLog, Subject } from '../types.ts';
+import { buildReviewQueue, countIntroducedToday, queueCounts } from './queue.ts';
+import { gradeCard, newCardState } from './scheduler.ts';
+import { answerCard, isSessionDone, revealAnswer, startSession } from './session.ts';
+import { missingSubjectNames, parseTsv, planTsvImport, toTsv } from './tsv.ts';
+
+const NOW = new Date(2026, 11, 8, 9, 0).getTime();
+
+/** Um arquivo como o Anki exporta: cabecalho, acentos, `<br>` e TAB. */
+const ANKI_FILE = [
+  '#separator:tab',
+  '#html:true',
+  '#deck column:3',
+  '',
+  'O que é um ponteiro?\tUma variável que guarda um endereço de memória\tProgramação',
+  'malloc\tAloca memória no heap<br>Devolve NULL se faltar memória\tProgramação',
+  'Função &amp; procedimento\tFunção devolve valor; procedimento não\tProgramação',
+  'O que é integral definida?\tA área sob a curva entre dois pontos\tCálculo I',
+  'Derivada de sen(x)\tcos(x)\tCálculo I',
+].join('\n');
+
+/** Materias criadas pela terceira coluna, como `db/cards.ts` faria. */
+function createSubjects(names: readonly string[]): Subject[] {
+  return names.map((name, index) => ({
+    id: `s${index + 1}`,
+    name,
+    color: '#7c8cff',
+    order: index,
+    archivedAt: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    deletedAt: null,
+  }));
+}
+
+/** Cria os cartoes do plano, como `db/cards.ts` faria. */
+function createCards(plan: ReturnType<typeof planTsvImport>, at: number, startAt = 1): Card[] {
+  return plan.created.map((item, index) => ({
+    id: `c${startAt + index}`,
+    subjectId: item.subjectId,
+    front: item.front,
+    back: item.back,
+    ...newCardState(at),
+    createdAt: at + index,
+    updatedAt: at + index,
+    deletedAt: null,
+  }));
+}
+
+/** Responde um cartao e devolve o cartao e a linha do historico. */
+function answer(card: Card, rating: CardRating, at: number): { card: Card; log: ReviewLog } {
+  const { next, entry } = gradeCard({ id: card.id, state: card, rating, now: at });
+
+  return {
+    card: { ...card, ...next, updatedAt: at },
+    log: {
+      id: `log-${card.id}-${card.reps + 1}`,
+      cardId: card.id,
+      ...entry,
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+    },
+  };
+}
+
+/**
+ * Roda uma sessao inteira: vira cada cartao, responde com a nota que a funcao
+ * escolher e grava o resultado, exatamente na ordem que a fila manda.
+ */
+function runSession(
+  queue: readonly Card[],
+  pick: (card: Card) => CardRating,
+  at: number,
+): { cards: Map<string, Card>; logs: ReviewLog[]; reviewed: number; recalled: number } {
+  const cards = new Map(queue.map((card) => [card.id, card]));
+  const logs: ReviewLog[] = [];
+  let session = startSession(queue.map((card) => card.id));
+  let clock = at;
+
+  // Trava de seguranca: "errei" devolve o cartao para a fila, e um teste
+  // errado poderia girar para sempre.
+  for (let step = 0; step < 200 && !isSessionDone(session); step += 1) {
+    session = revealAnswer(session);
+    const id = session.queue[0] as string;
+    const card = cards.get(id) as Card;
+
+    const rating = pick(card);
+    const result = answer(card, rating, clock);
+
+    cards.set(id, result.card);
+    logs.push(result.log);
+    session = answerCard(session, rating);
+    // Cada resposta leva alguns segundos.
+    clock += 5000;
+  }
+
+  expect(isSessionDone(session)).toBe(true);
+
+  return { cards, logs, reviewed: session.reviewed, recalled: session.recalled };
+}
+
+describe('do arquivo do Anki ate a primeira revisao', () => {
+  const parsed = parseTsv(ANKI_FILE);
+  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
+  const plan = planTsvImport({ rows: parsed.rows, cards: [], subjects });
+  const cards = createCards(plan, NOW);
+
+  it('le as 5 linhas, cria as 2 materias e os 5 cartoes', () => {
+    expect(parsed.rows).toHaveLength(5);
+    expect(parsed.skipped).toBe(0);
+    expect(subjects.map((s) => s.name)).toEqual(['Programação', 'Cálculo I']);
+    expect(plan.created).toHaveLength(5);
+    expect(plan.unresolved).toBe(0);
+  });
+
+  it('traz os acentos e as quebras de linha de volta', () => {
+    const malloc = cards.find((card) => card.front === 'malloc');
+
+    expect(malloc?.back).toBe('Aloca memória no heap\nDevolve NULL se faltar memória');
+    expect(cards.map((card) => card.front)).toContain('Função & procedimento');
+    expect(cards.map((card) => card.front)).toContain('O que é um ponteiro?');
+  });
+
+  it('poe os 5 cartoes novos na fila de hoje, respeitando o limite diario', () => {
+    const cheio = { cards, now: NOW, newPerDay: 20, introducedToday: 0 };
+    expect(buildReviewQueue(cheio)).toHaveLength(5);
+    expect(queueCounts(cheio)).toEqual({ due: 0, fresh: 5, total: 5, held: 0 });
+
+    const apertado = { cards, now: NOW, newPerDay: 3, introducedToday: 0 };
+    expect(buildReviewQueue(apertado)).toHaveLength(3);
+    expect(queueCounts(apertado).held).toBe(2);
+  });
+
+  it('com 2 botoes, "Lembrei" marca os 5 para o futuro', () => {
+    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const run = runSession(queue, () => 3, NOW);
+
+    expect(run.reviewed).toBe(5);
+    expect(run.recalled).toBe(5);
+    expect(run.logs).toHaveLength(5);
+
+    for (const card of run.cards.values()) {
+      expect(card.due).toBeGreaterThan(NOW);
+      expect(card.state).not.toBe(0);
+      expect(card.reps).toBe(1);
+      expect(card.scheduled_days).toBeGreaterThanOrEqual(1);
+    }
+
+    // No dia seguinte, nenhum deles volta - e nao ha mais cartao novo.
+    const amanha = NOW + DAY_MS;
+    const depois = [...run.cards.values()];
+    expect(
+      queueCounts({ cards: depois, now: amanha, newPerDay: 20, introducedToday: 0 }).total,
+    ).toBe(0);
+
+    // E os 5 contam como os novos de hoje, uma vez cada.
+    expect(countIntroducedToday(run.logs, NOW)).toBe(5);
+  });
+
+  it('com 2 botoes, "Errei" devolve o cartao e a sessao so fecha quando acerta', () => {
+    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const errados = new Set<string>();
+
+    // Cada cartao erra uma vez; na segunda passada, acerta.
+    const run = runSession(
+      queue,
+      (card) => {
+        if (errados.has(card.id)) return 3;
+        errados.add(card.id);
+        return 1;
+      },
+      NOW,
+    );
+
+    expect(run.reviewed).toBe(5);
+    // Nenhum e "lembrado": todos erraram no caminho.
+    expect(run.recalled).toBe(0);
+    // Duas respostas por cartao, todas no historico.
+    expect(run.logs).toHaveLength(10);
+
+    for (const card of run.cards.values()) {
+      expect(card.reps).toBe(2);
+      /*
+       * `lapses` continua zero, e esta certo: no FSRS "esquecimento" e errar
+       * algo que a pessoa ja sabia. Errar um cartao na primeira vez que ele
+       * aparece e so nao ter aprendido ainda.
+       */
+      expect(card.lapses).toBe(0);
+      expect(card.due).toBeGreaterThan(NOW);
+    }
+  });
+
+  it('com 4 botoes, cada nota marca uma data diferente', () => {
+    const card = cards[0] as Card;
+
+    const dues = ([1, 2, 3, 4] as CardRating[]).map((rating) => answer(card, rating, NOW).card.due);
+
+    // "De novo" < "Difícil" < "Bom" < "Fácil".
+    expect(dues[0]).toBeLessThan(dues[1] as number);
+    expect(dues[1]).toBeLessThan(dues[2] as number);
+    expect(dues[2]).toBeLessThan(dues[3] as number);
+    expect(dues[0]).toBeGreaterThan(NOW);
+  });
+
+  it('com 4 botoes, a sessao inteira respeita a nota de cada cartao', () => {
+    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const notas: CardRating[] = [4, 3, 2, 3, 4];
+    let index = 0;
+
+    const run = runSession(queue, () => notas[index++] ?? 3, NOW);
+
+    expect(run.reviewed).toBe(5);
+    expect(run.recalled).toBe(5);
+
+    const facil = run.cards.get(queue[0]?.id ?? '') as Card;
+    const dificil = run.cards.get(queue[2]?.id ?? '') as Card;
+    expect(facil.scheduled_days).toBeGreaterThan(dificil.scheduled_days);
+  });
+
+  it('as revisoes seguintes de um mesmo cartao se afastam', () => {
+    let card = cards[0] as Card;
+    const intervals: number[] = [];
+
+    for (let round = 0; round < 4; round += 1) {
+      const result = answer(card, 3, card.due);
+      intervals.push(result.card.scheduled_days);
+      card = result.card;
+    }
+
+    for (let i = 1; i < intervals.length; i += 1) {
+      expect(intervals[i]).toBeGreaterThan(intervals[i - 1] as number);
+    }
+  });
+});
+
+describe('exportar e reimportar o TSV', () => {
+  const parsed = parseTsv(ANKI_FILE);
+  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
+  const cards = createCards(planTsvImport({ rows: parsed.rows, cards: [], subjects }), NOW);
+  const names = new Map(subjects.map((subject) => [subject.id, subject.name]));
+
+  it('o arquivo que sai tem os mesmos cartoes', () => {
+    const again = parseTsv(toTsv(cards, names));
+
+    expect(again.rows).toHaveLength(5);
+    expect(again.skipped).toBe(0);
+    expect(new Set(again.rows.map((row) => row.subjectName))).toEqual(
+      new Set(['Programação', 'Cálculo I']),
+    );
+  });
+
+  it('reimportar o proprio arquivo nao cria nem muda nada', () => {
+    const rows = parseTsv(toTsv(cards, names)).rows;
+
+    expect(missingSubjectNames(rows, subjects)).toEqual([]);
+
+    const plan = planTsvImport({ rows, cards, subjects });
+
+    expect(plan.created).toEqual([]);
+    expect(plan.updated).toEqual([]);
+    expect(plan.unchanged).toBe(5);
+    expect(plan.unresolved).toBe(0);
+  });
+
+  it('reimportar o arquivo original (ja revisado) preserva o estado do FSRS', () => {
+    // Um cartao ja respondido: estabilidade e vencimento no futuro.
+    const revisado = answer(cards[0] as Card, 3, NOW).card;
+    const atual = [revisado, ...cards.slice(1)];
+
+    const plan = planTsvImport({ rows: parseTsv(ANKI_FILE).rows, cards: atual, subjects });
+
+    // O arquivo nao tem nada de novo, entao nada e tocado.
+    expect(plan.created).toEqual([]);
+    expect(plan.updated).toEqual([]);
+    expect(plan.unchanged).toBe(5);
+
+    // E o cartao revisado segue com o que tinha.
+    expect(revisado.stability).toBeGreaterThan(0);
+    expect(revisado.due).toBeGreaterThan(NOW);
+  });
+
+  it('o verso corrigido no arquivo atualiza o cartao sem mexer na memoria', () => {
+    const revisado = answer(cards[0] as Card, 3, NOW).card;
+    const corrigido = ANKI_FILE.replace(
+      'Uma variável que guarda um endereço de memória',
+      'Uma variável que guarda o endereço de outra',
+    );
+
+    const plan = planTsvImport({
+      rows: parseTsv(corrigido).rows,
+      cards: [revisado, ...cards.slice(1)],
+      subjects,
+    });
+
+    expect(plan.updated).toEqual([
+      { id: revisado.id, back: 'Uma variável que guarda o endereço de outra' },
+    ]);
+    expect(plan.created).toEqual([]);
+    expect(plan.unchanged).toBe(4);
+  });
+
+  it('o mesmo arquivo em outra materia nova cria outros cartoes', () => {
+    const outro = ANKI_FILE.replace(/Programação/g, 'Linguagem C');
+    const rows = parseTsv(outro).rows;
+    const faltando = missingSubjectNames(rows, subjects);
+
+    expect(faltando).toEqual(['Linguagem C']);
+
+    const comNovas = [...subjects, ...createSubjects(faltando).map((s) => ({ ...s, id: 's9' }))];
+    const plan = planTsvImport({ rows, cards, subjects: comNovas });
+
+    // As 3 de "Linguagem C" sao novas; as 2 de Cálculo I ja existiam.
+    expect(plan.created).toHaveLength(3);
+    expect(plan.unchanged).toBe(2);
+  });
+});
+
+describe('backup em JSON com cartoes', () => {
+  const parsed = parseTsv(ANKI_FILE);
+  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
+  const cards = createCards(planTsvImport({ rows: parsed.rows, cards: [], subjects }), NOW);
+
+  /** Um estudo de verdade: os 5 respondidos, um deles duas vezes. */
+  const run = runSession(
+    buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 }),
+    (card) => (card.id === 'c1' && card.reps === 0 ? 1 : 3),
+    NOW,
+  );
+
+  const data: BackupData = {
+    subjects,
+    lessons: [],
+    sessions: [],
+    questionLogs: [],
+    scheduledReviews: [],
+    cards: [...run.cards.values()],
+    reviewLogs: run.logs,
+  };
+
+  const text = JSON.stringify(buildBackup(data, { exportedAt: NOW, appVersion: '1.0.0' }));
+
+  it('o arquivo volta com os cartoes e o historico iguaizinhos', () => {
+    const result = parseBackup(text);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.parsed.skipped).toBe(0);
+    expect(result.parsed.file.data.cards).toEqual(data.cards);
+    expect(result.parsed.file.data.reviewLogs).toEqual(data.reviewLogs);
+    // O cartao errado tem duas linhas de historico; os outros, uma.
+    expect(result.parsed.file.data.reviewLogs).toHaveLength(6);
+  });
+
+  it('importar de volta no mesmo aparelho nao muda nada', () => {
+    const result = parseBackup(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const cartoes = mergeRecords(data.cards, result.parsed.file.data.cards);
+    const historico = mergeRecords(data.reviewLogs, result.parsed.file.data.reviewLogs);
+
+    expect(cartoes).toEqual({ changed: [], added: 0, updated: 0 });
+    expect(historico).toEqual({ changed: [], added: 0, updated: 0 });
+  });
+
+  it('importar num aparelho vazio traz tudo, e duas vezes nao duplica', () => {
+    const result = parseBackup(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const primeira = mergeRecords([] as Card[], result.parsed.file.data.cards);
+    expect(primeira.added).toBe(5);
+
+    const logs = mergeRecords([] as ReviewLog[], result.parsed.file.data.reviewLogs);
+    expect(logs.added).toBe(6);
+
+    // O que acabou de entrar, entrando de novo: nada a gravar.
+    const segunda = mergeRecords(primeira.changed, result.parsed.file.data.cards);
+    const logsDeNovo = mergeRecords(logs.changed, result.parsed.file.data.reviewLogs);
+
+    expect(segunda.changed).toEqual([]);
+    expect(logsDeNovo.changed).toEqual([]);
+  });
+
+  it('o aparelho que revisou depois ganha do arquivo', () => {
+    const result = parseBackup(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // No outro celular, o mesmo cartao foi revisado mais tarde.
+    const maisNovo = [...data.cards].map((card) =>
+      card.id === 'c2'
+        ? { ...card, back: 'verso mais novo', updatedAt: card.updatedAt + 1000 }
+        : card,
+    );
+
+    const juntado = mergeRecords(maisNovo, result.parsed.file.data.cards);
+    expect(juntado.changed).toEqual([]);
+
+    const aoContrario = mergeRecords(data.cards, maisNovo);
+    expect(aoContrario.updated).toBe(1);
+    expect(aoContrario.changed[0]?.back).toBe('verso mais novo');
+  });
+
+  it('a fila do dia seguinte sai certa depois de restaurar o backup', () => {
+    const result = parseBackup(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const restaurados = result.parsed.file.data.cards;
+    const amanha = startOfDay(NOW) + DAY_MS + 9 * 60 * 60 * 1000;
+
+    const contas = queueCounts({
+      cards: restaurados,
+      now: amanha,
+      newPerDay: 20,
+      introducedToday: countIntroducedToday(result.parsed.file.data.reviewLogs, amanha),
+    });
+
+    // Amanha nao ha cartao novo (todos foram vistos) e nada vence ainda.
+    expect(contas.fresh).toBe(0);
+    expect(contas.total).toBe(contas.due);
+  });
+});
