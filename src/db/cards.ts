@@ -25,7 +25,7 @@ import {
   queueCounts,
   toTsv,
 } from '../domain/cards/index.ts';
-import type { QueueCounts, TsvRow } from '../domain/cards/index.ts';
+import type { QueueCounts, TsvImportPlan, TsvRow } from '../domain/cards/index.ts';
 import { DEFAULT_CARD_RETENTION, DEFAULT_NEW_PER_DAY } from '../domain/cards/settings.ts';
 import { nextOrder, suggestColor, normalizeName } from '../domain/subjects.ts';
 import { startOfDay } from '../domain/time.ts';
@@ -35,9 +35,7 @@ import { dueCutoff } from '../domain/cards/queue.ts';
 export async function listCards(): Promise<Card[]> {
   const all = await db.cards.toArray();
 
-  return all
-    .filter((card) => card.deletedAt === null)
-    .sort((a, b) => b.createdAt - a.createdAt);
+  return all.filter((card) => card.deletedAt === null).sort((a, b) => b.createdAt - a.createdAt);
 }
 
 /** Cartoes ativos de uma materia (ou de "sem materia", com `null`). */
@@ -165,7 +163,10 @@ export async function answerCard(input: AnswerInput): Promise<Card> {
 
 /** Respostas dadas no dia de `ts`. */
 export async function listLogsOfDay(ts: number): Promise<ReviewLog[]> {
-  return db.reviewLogs.where('reviewedAt').between(startOfDay(ts), dueCutoff(ts), true, false).toArray();
+  return db.reviewLogs
+    .where('reviewedAt')
+    .between(startOfDay(ts), dueCutoff(ts), true, false)
+    .toArray();
 }
 
 export interface CardQueue {
@@ -175,10 +176,7 @@ export interface CardQueue {
 }
 
 /** Monta a fila do dia: o que esta vencido mais os novos que cabem. */
-export async function buildQueue(options: {
-  now: number;
-  newPerDay?: number;
-}): Promise<CardQueue> {
+export async function buildQueue(options: { now: number; newPerDay?: number }): Promise<CardQueue> {
   const [cards, logs] = await Promise.all([db.cards.toArray(), listLogsOfDay(options.now)]);
 
   const input = {
@@ -199,6 +197,35 @@ export async function exportCardsTsv(): Promise<string> {
   const names = new Map(subjects.map((subject) => [subject.id, subject.name]));
 
   return toTsv(cards, names);
+}
+
+export interface TsvPreview {
+  plan: TsvImportPlan;
+  /** Materias que a importacao vai criar, na grafia do arquivo. */
+  newSubjects: string[];
+}
+
+/**
+ * O que a importacao vai fazer, sem gravar nada - e o que a tela mostra antes
+ * de pedir a confirmacao. A conta e refeita na hora de gravar, dentro da
+ * transacao: entre a previa e o "Importar" o banco pode ter mudado.
+ */
+export async function previewCardsTsv(rows: readonly TsvRow[]): Promise<TsvPreview> {
+  const [cards, subjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
+  const newSubjects = missingSubjectNames(rows, subjects);
+
+  // A previa supoe as materias novas ja criadas, para nenhuma linha aparecer
+  // como "materia nao existe" num arquivo que vai funcionar.
+  const pretend = newSubjects.map((name, index) => ({
+    id: `novo-${index}`,
+    name,
+    deletedAt: null,
+  }));
+
+  return {
+    plan: planTsvImport({ rows, cards, subjects: [...subjects, ...pretend] }),
+    newSubjects,
+  };
 }
 
 export interface TsvImportSummary {
@@ -306,5 +333,7 @@ export async function findCardByFront(
   const key = cardKey(subjectId, front);
   const cards = await db.cards.toArray();
 
-  return cards.find((card) => card.deletedAt === null && cardKey(card.subjectId, card.front) === key);
+  return cards.find(
+    (card) => card.deletedAt === null && cardKey(card.subjectId, card.front) === key,
+  );
 }

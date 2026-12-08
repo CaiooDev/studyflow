@@ -6,14 +6,16 @@ import { Button } from '../../ui/Button.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { ProgressRing } from '../../ui/ProgressRing.tsx';
-import { ChevronRightIcon, SettingsIcon, SparkIcon } from '../../ui/icons.tsx';
+import { CardsIcon, ChevronRightIcon, SettingsIcon, SparkIcon } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
 import {
   useActiveTimer,
+  useCardQueue,
   usePlanData,
   useSessionsWithSubject,
   useSubjectsWithProgress,
 } from '../../db/hooks.ts';
+import { useCardSettings } from '../cards/settings.ts';
 import { startTimer } from '../../db/timer.ts';
 import { toggleLesson } from '../../db/lessons.ts';
 import { completeReview, createPlanItem, removeReview, reopenReview } from '../../db/reviews.ts';
@@ -101,13 +103,21 @@ export function TodayPage() {
    */
   const planData = usePlanData(startOfWeek(shownDay), startOfDay(now));
 
+  /*
+   * Cartoes vencendo hoje. A conta e sempre de hoje, mesmo olhando outro dia
+   * do calendario: cartao nao e tarefa marcada numa data: ele vence e espera.
+   */
+  const cardSettings = useCardSettings();
+  const cardQueue = useCardQueue(cardSettings.newPerDay, startOfDay(now));
+
   const settings = <IconButton label="Ajustes" to="/ajustes" icon={<SettingsIcon />} />;
 
   if (
     timer === undefined ||
     history === undefined ||
     subjectsWithProgress === undefined ||
-    planData === undefined
+    planData === undefined ||
+    cardQueue === undefined
   ) {
     return <Page title="Hoje" action={settings} />;
   }
@@ -250,6 +260,30 @@ export function TodayPage() {
           Adicionar ao plano
         </Button>
       </Card>
+
+      {cardQueue.counts.total > 0 ? (
+        <Link to="/revisar" className={styles.cards}>
+          <span className={styles.cardsMark} aria-hidden="true">
+            <CardsIcon />
+          </span>
+          <span className={styles.subjectInfo}>
+            <span className={styles.subjectName}>
+              {cardQueue.counts.total}{' '}
+              {cardQueue.counts.total === 1 ? 'cartão para revisar' : 'cartões para revisar'}
+            </span>
+            <span className={styles.subjectHint}>
+              {cardQueue.counts.due > 0
+                ? `${cardQueue.counts.due} ${cardQueue.counts.due === 1 ? 'vencido' : 'vencidos'}`
+                : ''}
+              {cardQueue.counts.due > 0 && cardQueue.counts.fresh > 0 ? ' · ' : ''}
+              {cardQueue.counts.fresh > 0
+                ? `${cardQueue.counts.fresh} ${cardQueue.counts.fresh === 1 ? 'novo' : 'novos'}`
+                : ''}
+            </span>
+          </span>
+          <ChevronRightIcon />
+        </Link>
+      ) : null}
 
       <section className={styles.hero}>
         <span className={styles.heroLabel}>

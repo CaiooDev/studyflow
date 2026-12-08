@@ -26,6 +26,8 @@
 import { createEmptyCard, fsrs, GenSeedStrategyWithCardId, Rating, StrategyMode } from 'ts-fsrs';
 import type { Card as FsrsCard, CardInput, Grade, IFSRS } from 'ts-fsrs';
 import type { CardRating, CardState, FsrsState } from '../types.ts';
+import { CARD_NEW } from '../types.ts';
+import { daysBetween, formatRelativeDay } from '../time.ts';
 import { clampRetention, DEFAULT_CARD_RETENTION } from './settings.ts';
 
 /** Nome do campo que leva o id do cartao para dentro da biblioteca. */
@@ -138,7 +140,11 @@ export interface GradeInput {
 /** Responde um cartao: devolve o novo estado e a linha do historico. */
 export function gradeCard(input: GradeInput): GradeResult {
   const engine = scheduler(input.targetRetention ?? DEFAULT_CARD_RETENTION);
-  const result = engine.next(toFsrsInput(input.id, input.state), new Date(input.now), GRADES[input.rating]);
+  const result = engine.next(
+    toFsrsInput(input.id, input.state),
+    new Date(input.now),
+    GRADES[input.rating],
+  );
 
   return {
     next: fromFsrsCard(result.card),
@@ -207,4 +213,18 @@ export function formatIntervalDays(days: number): string {
 
   const years = Math.round(value / 365);
   return years === 1 ? '1 ano' : `${years} anos`;
+}
+
+/**
+ * Quando o cartao volta, em texto curto para a lista: "Novo", "Vencido",
+ * "Volta amanhã", "Volta em 12 dias".
+ */
+export function describeDue(card: Pick<FsrsState, 'state' | 'due'>, now: number): string {
+  if (card.state === CARD_NEW) return 'Novo';
+
+  const days = daysBetween(now, card.due);
+  // Vencido hoje tambem e "vencido": ele esta na fila de agora.
+  if (days <= 0) return 'Vencido';
+
+  return `Volta ${formatRelativeDay(days)}`;
 }

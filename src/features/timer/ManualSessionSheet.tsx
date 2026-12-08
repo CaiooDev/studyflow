@@ -4,7 +4,7 @@ import { Sheet } from '../../ui/Sheet.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { TextField } from '../../ui/TextField.tsx';
 import { TimeField } from '../../ui/TimeField.tsx';
-import { SubjectChips } from './SubjectChips.tsx';
+import { SubjectChips } from '../../ui/SubjectChips.tsx';
 import type { Subject } from '../../domain/types.ts';
 import {
   DAY_MS,

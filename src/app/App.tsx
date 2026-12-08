@@ -5,6 +5,8 @@ import { TodayPage } from '../features/stats/TodayPage.tsx';
 import { SubjectsPage } from '../features/subjects/SubjectsPage.tsx';
 import { SubjectDetailPage } from '../features/subjects/SubjectDetailPage.tsx';
 import { TimerPage } from '../features/timer/TimerPage.tsx';
+import { CardsPage } from '../features/cards/CardsPage.tsx';
+import { ReviewSessionPage } from '../features/cards/ReviewSessionPage.tsx';
 import { StatsPage } from '../features/stats/StatsPage.tsx';
 import { SettingsPage } from '../features/settings/SettingsPage.tsx';
 import { InstallPage } from '../features/settings/InstallPage.tsx';
@@ -18,6 +20,7 @@ export function App() {
           <Route path="/" element={<TodayPage />} />
           <Route path="/materias" element={<SubjectsPage />} />
           <Route path="/materias/:subjectId" element={<SubjectDetailPage />} />
+          <Route path="/revisar" element={<CardsPage />} />
           <Route path="/cronometro" element={<TimerPage />} />
           <Route path="/estatisticas" element={<StatsPage />} />
           <Route path="/ajustes" element={<SettingsPage />} />
@@ -25,6 +28,13 @@ export function App() {
           <Route path="/privacidade" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+
+        {/*
+          A sessao de revisao fica FORA do layout das abas, de proposito: um
+          cartao por vez, sem barra embaixo nem mini-cronometro dividindo a
+          atencao. O botao de fechar e o caminho de volta.
+        */}
+        <Route path="/revisar/sessao" element={<ReviewSessionPage />} />
       </Routes>
       <UpdatePrompt />
     </BrowserRouter>

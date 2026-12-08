@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { HomeIcon, BooksIcon, TimerIcon, ChartIcon } from '../ui/icons.tsx';
+import { HomeIcon, BooksIcon, CardsIcon, TimerIcon, ChartIcon } from '../ui/icons.tsx';
 
 export interface TabItem {
   /** Caminho da rota. */
@@ -9,10 +9,11 @@ export interface TabItem {
   icon: ReactNode;
 }
 
-/** As 4 abas principais, na ordem em que aparecem na barra. */
+/** As 5 abas principais, na ordem em que aparecem na barra. */
 export const TABS: TabItem[] = [
   { to: '/', label: 'Hoje', icon: <HomeIcon /> },
   { to: '/materias', label: 'Matérias', icon: <BooksIcon /> },
+  { to: '/revisar', label: 'Revisar', icon: <CardsIcon /> },
   { to: '/cronometro', label: 'Cronômetro', icon: <TimerIcon /> },
   { to: '/estatisticas', label: 'Estatísticas', icon: <ChartIcon /> },
 ];

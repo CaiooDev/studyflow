@@ -1,0 +1,70 @@
+import type { CSSProperties } from 'react';
+import { PencilIcon, TrashIcon } from '../../ui/icons.tsx';
+import { cardPreview } from '../../domain/cards/text.ts';
+import { describeDue } from '../../domain/cards/scheduler.ts';
+import type { Card, Subject } from '../../domain/types.ts';
+import { CardText } from './CardText.tsx';
+import styles from './CardList.module.css';
+
+interface CardListProps {
+  cards: readonly Card[];
+  /** Materias por id, para o ponto colorido e o nome. Vazio esconde a etiqueta. */
+  subjectsById?: ReadonlyMap<string, Subject>;
+  now: number;
+  onEdit: (card: Card) => void;
+  onDelete: (card: Card) => void;
+}
+
+/** Lista de cartoes para gerenciar: ver, editar e excluir. */
+export function CardList({ cards, subjectsById, now, onEdit, onDelete }: CardListProps) {
+  return (
+    <ul className={styles.list}>
+      {cards.map((card) => {
+        const subject = card.subjectId ? subjectsById?.get(card.subjectId) : undefined;
+
+        return (
+          <li key={card.id} className={styles.item}>
+            <div className={styles.body}>
+              <div className={styles.front}>
+                <CardText text={card.front} />
+              </div>
+              <p className={styles.back}>{cardPreview(card.back, 90)}</p>
+              <p className={styles.meta}>
+                {subject ? (
+                  <span className={styles.subject}>
+                    <span
+                      className={styles.dot}
+                      style={{ '--dot-color': subject.color } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                    {subject.name}
+                  </span>
+                ) : null}
+                <span>{describeDue(card, now)}</span>
+              </p>
+            </div>
+
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.action}
+                aria-label={`Editar cartão ${cardPreview(card.front, 40)}`}
+                onClick={() => onEdit(card)}
+              >
+                <PencilIcon />
+              </button>
+              <button
+                type="button"
+                className={`${styles.action} ${styles.danger}`}
+                aria-label={`Excluir cartão ${cardPreview(card.front, 40)}`}
+                onClick={() => onDelete(card)}
+              >
+                <TrashIcon />
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

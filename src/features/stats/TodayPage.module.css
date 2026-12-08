@@ -104,3 +104,45 @@
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
+
+/* ---------- Atalho dos cartoes ---------- */
+
+.cards {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--tap-target);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.cards:hover {
+  border-color: var(--border-strong);
+}
+
+.cards > svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--text-subtle);
+}
+
+.cardsMark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.cardsMark svg {
+  width: 20px;
+  height: 20px;
+}

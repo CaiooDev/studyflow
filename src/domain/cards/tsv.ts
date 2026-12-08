@@ -31,15 +31,17 @@ export interface TsvParseResult {
 
 /** Do HTML do Anki para texto simples. */
 export function htmlToText(value: string): string {
-  return value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    // O `&amp;` vem por ultimo: antes dele, "&amp;lt;" viraria "<".
-    .replace(/&amp;/g, '&');
+  return (
+    value
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, ' ')
+      // O `&amp;` vem por ultimo: antes dele, "&amp;lt;" viraria "<".
+      .replace(/&amp;/g, '&')
+  );
 }
 
 /**
@@ -79,6 +81,15 @@ export function parseTsv(text: string): TsvParseResult {
   }
 
   return { rows, skipped };
+}
+
+/** Nome do arquivo baixado: "studyflow-cartoes-2026-12-08.tsv". */
+export function cardsFileName(exportedAt: number): string {
+  const date = new Date(exportedAt);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `studyflow-cartoes-${date.getFullYear()}-${month}-${day}.tsv`;
 }
 
 /** O que a exportacao precisa saber de um cartao. */

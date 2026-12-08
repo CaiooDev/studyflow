@@ -9,6 +9,8 @@ import { APP_VERSION } from '../../app/version.ts';
 import { useTheme } from '../../app/useTheme.ts';
 import { THEME_OPTIONS } from '../../app/theme.ts';
 import { SyncCard } from '../sync/SyncCard.tsx';
+import { CardSettingsCard } from '../cards/CardSettingsCard.tsx';
+import { TsvCard } from '../cards/TsvCard.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { StorageCard } from './StorageCard.tsx';
 import { WelcomeSheet } from './WelcomeSheet.tsx';
@@ -36,9 +38,13 @@ export function SettingsPage() {
         </p>
       </Card>
 
+      <CardSettingsCard />
+
       <SyncCard />
 
       <BackupCard />
+
+      <TsvCard />
 
       <StorageCard />
 

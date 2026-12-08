@@ -168,7 +168,6 @@ export function usePlanData(weekStart: number, todayStart: number): PlanData | u
   }, [weekStart, todayStart]);
 }
 
-
 // ------------------------------------------------------------------ cartoes
 
 /**
@@ -180,10 +179,7 @@ export function usePlanData(weekStart: number, todayStart: number): PlanData | u
  * minuto sem mudar uma virgula do resultado.
  */
 export function useCardQueue(newPerDay: number, dayStart: number): CardQueue | undefined {
-  return useLiveQuery(
-    () => buildQueue({ now: dayStart, newPerDay }),
-    [newPerDay, dayStart],
-  );
+  return useLiveQuery(() => buildQueue({ now: dayStart, newPerDay }), [newPerDay, dayStart]);
 }
 
 export interface CardWithSubject {
@@ -195,10 +191,7 @@ export interface CardWithSubject {
 /** Cartoes ativos, do mais novo para o mais antigo, com a materia de cada um. */
 export function useCardsWithSubject(): CardWithSubject[] | undefined {
   return useLiveQuery(async () => {
-    const [allCards, allSubjects] = await Promise.all([
-      db.cards.toArray(),
-      db.subjects.toArray(),
-    ]);
+    const [allCards, allSubjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
 
     const subjectsById = new Map(allSubjects.map((subject) => [subject.id, subject]));
 

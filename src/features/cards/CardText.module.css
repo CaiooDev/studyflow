@@ -1,0 +1,25 @@
+.text {
+  /* A quebra de linha do texto vale na tela, e palavra comprida nao estoura. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.big {
+  font-size: var(--text-xl);
+  line-height: var(--leading-normal);
+}
+
+.small {
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+.code {
+  padding: 1px var(--space-2);
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  /* 0.9em, e nao um tamanho fixo: o codigo acompanha o texto em volta. */
+  font-size: 0.9em;
+}

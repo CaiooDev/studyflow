@@ -80,6 +80,8 @@ export function BackupCard() {
           summary.sessions,
           summary.questionLogs,
           summary.scheduledReviews,
+          summary.cards,
+          summary.reviewLogs,
         ];
         const added = sum(all, 'added');
         const updated = sum(all, 'updated');
@@ -103,7 +105,7 @@ export function BackupCard() {
   return (
     <Card title="Backup">
       <p className={styles.text}>
-        <strong>Exportar</strong> guarda tudo num arquivo: matérias, aulas e sessões.{' '}
+        <strong>Exportar</strong> guarda tudo num arquivo: matérias, aulas, sessões e cartões.{' '}
         <strong>Importar</strong> junta um arquivo com o que já está no aparelho — nada é apagado.
       </p>
 
@@ -128,8 +130,8 @@ export function BackupCard() {
       {counts ? (
         <p className={styles.hint}>
           Guardado aqui: {plural(counts.subjects, 'matéria', 'matérias')},{' '}
-          {plural(counts.lessons, 'aula', 'aulas')} e {plural(counts.sessions, 'sessão', 'sessões')}
-          .
+          {plural(counts.lessons, 'aula', 'aulas')}, {plural(counts.sessions, 'sessão', 'sessões')}{' '}
+          e {plural(counts.cards, 'cartão', 'cartões')}.
         </p>
       ) : null}
 
@@ -143,8 +145,9 @@ export function BackupCard() {
         <Sheet title="Importar backup?" onClose={() => setPending(null)}>
           <p className={styles.text}>
             O arquivo tem {plural(file.data.subjects.length, 'matéria', 'matérias')},{' '}
-            {plural(file.data.lessons.length, 'aula', 'aulas')} e{' '}
-            {plural(file.data.sessions.length, 'sessão', 'sessões')}
+            {plural(file.data.lessons.length, 'aula', 'aulas')},{' '}
+            {plural(file.data.sessions.length, 'sessão', 'sessões')} e{' '}
+            {plural(file.data.cards.length, 'cartão', 'cartões')}
             {file.exportedAt > 0 ? `, de ${formatDate(file.exportedAt)}` : ''}.
           </p>
           <p className={styles.text}>

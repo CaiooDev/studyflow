@@ -18,7 +18,8 @@ import {
   PlusIcon,
   TrashIcon,
 } from '../../ui/icons.tsx';
-import { useLessons, useSubject } from '../../db/hooks.ts';
+import { useNow } from '../../app/useNow.ts';
+import { useLessons, useSubject, useSubjectCards } from '../../db/hooks.ts';
 import { deleteSubject, updateSubject } from '../../db/subjects.ts';
 import {
   addLessons,
@@ -29,7 +30,13 @@ import {
   toggleLesson,
 } from '../../db/lessons.ts';
 import { hasPendingReviewForLesson, scheduleReviews } from '../../db/reviews.ts';
+import { createCard, deleteCard, restoreCard, updateCard } from '../../db/cards.ts';
 import { computeProgress } from '../../domain/subjects.ts';
+import { MINUTE_MS } from '../../domain/time.ts';
+import { cardPreview } from '../../domain/cards/text.ts';
+import type { Card as CardRecord } from '../../domain/types.ts';
+import { CardFormSheet } from '../cards/CardFormSheet.tsx';
+import { CardList } from '../cards/CardList.tsx';
 import { ScheduleReviewSheet } from '../reviews/ScheduleReviewSheet.tsx';
 import { SubjectFormSheet } from './SubjectFormSheet.tsx';
 import { AddLessonsSheet } from './AddLessonsSheet.tsx';
@@ -42,6 +49,11 @@ export function SubjectDetailPage() {
 
   const subject = useSubject(subjectId);
   const lessons = useLessons(subjectId);
+  const cards = useSubjectCards(subjectId);
+
+  // Minuto a minuto: o unico motivo de redesenhar e a virada do dia mudar o
+  // "Volta amanhã" de cada cartao.
+  const now = useNow(true, MINUTE_MS);
 
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -52,6 +64,11 @@ export function SubjectDetailPage() {
   /** Aula recem-concluida para a qual se esta oferecendo revisao espacada. */
   const [reviewFor, setReviewFor] = useState<{ id: string; title: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  /** Cartoes desta materia: criar, editar e desfazer a exclusao. */
+  const [creatingCard, setCreatingCard] = useState(false);
+  const [editingCard, setEditingCard] = useState<CardRecord | null>(null);
+  const [deletedCard, setDeletedCard] = useState<{ id: string; front: string } | null>(null);
 
   /**
    * Retorno visual de "marquei uma aula". O iPhone nao vibra em site nenhum,
@@ -68,7 +85,7 @@ export function SubjectDetailPage() {
   }, [done]);
 
   // Ainda carregando.
-  if (subject === undefined || lessons === undefined) {
+  if (subject === undefined || lessons === undefined || cards === undefined) {
     return <Page title="Matéria" />;
   }
 
@@ -278,6 +295,38 @@ export function SubjectDetailPage() {
         />
       )}
 
+      <div className={styles.sectionHead}>
+        <h2 className={styles.sectionTitle}>
+          {cards.length === 0
+            ? 'Cartões'
+            : `${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'}`}
+        </h2>
+        <div className={styles.sectionActions}>
+          <IconButton
+            label="Novo cartão"
+            icon={<PlusIcon />}
+            onClick={() => setCreatingCard(true)}
+          />
+        </div>
+      </div>
+
+      {cards.length > 0 ? (
+        <CardList
+          cards={cards}
+          now={now}
+          onEdit={setEditingCard}
+          onDelete={(card) => {
+            void deleteCard(card.id);
+            setDeletedCard({ id: card.id, front: card.front });
+          }}
+        />
+      ) : (
+        <p className={styles.summaryHint}>
+          Nenhum cartão nesta matéria ainda. Cartões são perguntas e respostas que voltam no dia em
+          que você está prestes a esquecer.
+        </p>
+      )}
+
       <div className={styles.footer}>
         <Button
           variant="danger"
@@ -381,6 +430,50 @@ export function SubjectDetailPage() {
       ) : null}
 
       {notice ? <Snackbar message={notice} onDismiss={() => setNotice(null)} /> : null}
+
+      {creatingCard ? (
+        <CardFormSheet
+          title="Novo cartão"
+          submitLabel="Criar"
+          subjects={[subject]}
+          initial={{ subjectId: subject.id }}
+          onClose={() => setCreatingCard(false)}
+          onSubmit={async (values) => {
+            await createCard(values);
+            setCreatingCard(false);
+          }}
+        />
+      ) : null}
+
+      {editingCard ? (
+        <CardFormSheet
+          title="Editar cartão"
+          submitLabel="Salvar"
+          subjects={[subject]}
+          initial={{
+            front: editingCard.front,
+            back: editingCard.back,
+            subjectId: editingCard.subjectId,
+          }}
+          onClose={() => setEditingCard(null)}
+          onSubmit={async (values) => {
+            await updateCard(editingCard.id, values);
+            setEditingCard(null);
+          }}
+        />
+      ) : null}
+
+      {deletedCard ? (
+        <Snackbar
+          message={`"${cardPreview(deletedCard.front, 40)}" foi excluído.`}
+          actionLabel="Desfazer"
+          onDismiss={() => setDeletedCard(null)}
+          onAction={() => {
+            void restoreCard(deletedCard.id);
+            setDeletedCard(null);
+          }}
+        />
+      ) : null}
 
       {deletedLesson ? (
         <Snackbar

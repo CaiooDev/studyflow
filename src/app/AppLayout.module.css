@@ -115,14 +115,30 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  /* Com 5 abas, cada uma tem ~75 px num iPhone de 375: o alvo de toque
+     continua acima de 44 px, que e o que importa. */
+  min-width: 0;
   min-height: var(--tabbar-height);
-  padding: var(--space-1) var(--space-1);
+  padding: var(--space-1) 2px;
   color: var(--text-subtle);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   text-align: center;
   text-decoration: none;
   transition: color var(--duration-fast) var(--ease-out);
+}
+
+/*
+ * Tela estreita: a fonte cai para 11 px. "Estatisticas" a 12 px nao cabe em
+ * 75 px e seria cortada com reticencias; a 11 px ela entra inteira. Encurtar o
+ * nome seria a outra saida, mas ai a aba se chamaria uma coisa na barra e
+ * outra no titulo da tela.
+ */
+@media (max-width: 420px) {
+  .tabLabel {
+    font-size: 11px;
+    letter-spacing: -0.01em;
+  }
 }
 
 .tabActive {

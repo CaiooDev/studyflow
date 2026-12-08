@@ -25,7 +25,7 @@ import { sliceByDay } from '../../domain/stats/index.ts';
 import type { DaySlice } from '../../domain/stats/index.ts';
 import { formatClock, formatDayLabel, formatDuration, formatTimeOfDay } from '../../domain/time.ts';
 import { accuracyRate, formatAccuracy } from '../../domain/stats/questions.ts';
-import { SubjectChips } from './SubjectChips.tsx';
+import { SubjectChips } from '../../ui/SubjectChips.tsx';
 import { ManualSessionSheet } from './ManualSessionSheet.tsx';
 import { StaleTimerSheet } from './StaleTimerSheet.tsx';
 import { SessionQuestionsSheet } from './SessionQuestionsSheet.tsx';

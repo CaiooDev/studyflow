@@ -67,10 +67,7 @@ describe('countIntroducedToday', () => {
 
   it('conta cartoes novos respondidos hoje, uma vez cada', () => {
     expect(
-      countIntroducedToday(
-        [log({ cardId: 'a' }), log({ cardId: 'a' }), log({ cardId: 'b' })],
-        NOW,
-      ),
+      countIntroducedToday([log({ cardId: 'a' }), log({ cardId: 'a' }), log({ cardId: 'b' })], NOW),
     ).toBe(2);
   });
 
@@ -174,6 +171,8 @@ describe('queueCounts', () => {
 
 describe('countActiveCards', () => {
   it('nao conta os excluidos', () => {
-    expect(countActiveCards([{ deletedAt: null }, { deletedAt: NOW }, { deletedAt: null }])).toBe(2);
+    expect(countActiveCards([{ deletedAt: null }, { deletedAt: NOW }, { deletedAt: null }])).toBe(
+      2,
+    );
   });
 });

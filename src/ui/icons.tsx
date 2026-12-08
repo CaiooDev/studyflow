@@ -65,6 +65,29 @@ export function ChartIcon(props: IconProps) {
   );
 }
 
+export function CardsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      {/* Dois cartoes empilhados: o de tras aparece so pela borda de cima. */}
+      <path d="M7 6.5 8.2 4.2a1.5 1.5 0 0 1 2-.6l6.4 3.4" />
+      <rect x="3.5" y="7.5" width="14" height="13" rx="2" />
+      <path d="M7 12h7" />
+      <path d="M7 16h4.5" />
+    </Icon>
+  );
+}
+
+export function FlipIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9a8 8 0 0 1 13.5-3.5L20 8" />
+      <path d="M20 4.5V8h-3.5" />
+      <path d="M20 15a8 8 0 0 1-13.5 3.5L4 16" />
+      <path d="M4 19.5V16h3.5" />
+    </Icon>
+  );
+}
+
 export function SettingsIcon(props: IconProps) {
   return (
     <Icon {...props}>

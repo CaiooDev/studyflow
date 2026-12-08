@@ -1,0 +1,241 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  /* A tela da sessao ocupa a altura toda: um cartao por vez, sem rolagem. */
+  min-height: 100dvh;
+  padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.progress {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4) 0;
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 520px;
+  /* A altura minima evita o cartao "pular" de tamanho ao virar. */
+  min-height: 240px;
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  color: var(--text);
+  animation: enter var(--duration-base) var(--ease-out);
+}
+
+.tappable {
+  justify-content: space-between;
+  cursor: pointer;
+  font: inherit;
+}
+
+.tappable:active {
+  border-color: var(--border-strong);
+}
+
+.front {
+  font-weight: var(--weight-semibold);
+}
+
+.back {
+  color: var(--text-muted);
+}
+
+.divider {
+  width: 100%;
+  height: 1px;
+  border: none;
+  margin: 0;
+  background-color: var(--border);
+}
+
+.flipHint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-sm);
+}
+
+.flipHint svg {
+  width: 16px;
+  height: 16px;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+
+/* Quatro notas: duas por linha no celular, as quatro lado a lado se couber. */
+.buttonsFour {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 560px) {
+  .buttonsFour {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.answer:active {
+  transform: scale(0.98);
+}
+
+.answer:disabled {
+  opacity: 0.6;
+}
+
+.answerAgain {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.answerLabel {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.answerHint {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+}
+
+.answerAgain .answerHint {
+  color: var(--danger);
+  opacity: 0.8;
+}
+
+/* ---------- Fim da sessao ---------- */
+
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+
+/*
+ * O retorno de conclusao e visual, nao vibratorio: o iPhone nao vibra em site
+ * nenhum (`navigator.vibrate` nao existe la).
+ */
+.doneMark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  animation: pop var(--duration-slow) var(--ease-out);
+}
+
+.doneMark svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 2.4;
+}
+
+.doneTitle {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+.doneHint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.done > button {
+  margin-top: var(--space-4);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .doneMark {
+    animation: none;
+  }
+}

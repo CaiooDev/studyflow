@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cardsFileName,
   htmlToText,
   missingSubjectNames,
   parseTsv,
@@ -106,7 +107,10 @@ describe('toTsv', () => {
   }
 
   it('escreve o cabecalho e uma linha por cartao', () => {
-    const text = toTsv([card({ subjectId: 's1', front: 'malloc', back: 'aloca\nmemória' })], new Map([['s1', 'Programação']]));
+    const text = toTsv(
+      [card({ subjectId: 's1', front: 'malloc', back: 'aloca\nmemória' })],
+      new Map([['s1', 'Programação']]),
+    );
 
     expect(text.split('\n')).toEqual([
       ...TSV_HEADER_LINES,
@@ -292,5 +296,13 @@ describe('planTsvImport', () => {
     });
 
     expect(Object.keys(plan.updated[0] ?? {})).toEqual(['id', 'back']);
+  });
+});
+
+describe('cardsFileName', () => {
+  it('usa a data do aparelho no nome', () => {
+    expect(cardsFileName(new Date(2026, 11, 8, 15, 0).getTime())).toBe(
+      'studyflow-cartoes-2026-12-08.tsv',
+    );
   });
 });

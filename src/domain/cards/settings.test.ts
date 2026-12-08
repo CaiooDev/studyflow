@@ -67,9 +67,9 @@ describe('readCardSettings', () => {
       newPerDay: DEFAULT_NEW_PER_DAY,
     });
 
-    expect(readCardSettings({ answerMode: 'four', targetRetention: '0.85', newPerDay: '10' })).toEqual(
-      { answerMode: 'four', targetRetention: 0.85, newPerDay: 10 },
-    );
+    expect(
+      readCardSettings({ answerMode: 'four', targetRetention: '0.85', newPerDay: '10' }),
+    ).toEqual({ answerMode: 'four', targetRetention: 0.85, newPerDay: 10 });
   });
 });
 

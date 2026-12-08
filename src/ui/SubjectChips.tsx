@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { Subject } from '../../domain/types.ts';
+import type { Subject } from '../domain/types.ts';
 import styles from './SubjectChips.module.css';
 
 interface SubjectChipsProps {

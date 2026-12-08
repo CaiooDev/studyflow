@@ -238,7 +238,6 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
   };
 }
 
-
 // ------------------------------------------------------------------ cartoes
 
 /** Fase do aprendizado: 0 novo, 1 aprendendo, 2 revisao, 3 reaprendendo. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeDue,
   forecastCard,
   formatIntervalDays,
   fromFsrsCard,
@@ -198,5 +199,23 @@ describe('formatIntervalDays', () => {
   it('nunca mostra menos de um dia', () => {
     expect(formatIntervalDays(0)).toBe('1 dia');
     expect(formatIntervalDays(0.4)).toBe('1 dia');
+  });
+});
+
+describe('describeDue', () => {
+  it('cartao nunca respondido e "Novo"', () => {
+    expect(describeDue({ state: CARD_NEW, due: NOW }, NOW)).toBe('Novo');
+  });
+
+  it('vencido hoje ou antes e "Vencido"', () => {
+    expect(describeDue({ state: CARD_REVIEW, due: NOW }, NOW)).toBe('Vencido');
+    expect(describeDue({ state: CARD_REVIEW, due: NOW - 5 * DAY_MS }, NOW)).toBe('Vencido');
+  });
+
+  it('para frente, conta os dias', () => {
+    expect(describeDue({ state: CARD_REVIEW, due: NOW + DAY_MS }, NOW)).toBe('Volta amanhã');
+    expect(describeDue({ state: CARD_REVIEW, due: NOW + 12 * DAY_MS }, NOW)).toBe(
+      'Volta em 12 dias',
+    );
   });
 });
