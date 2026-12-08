@@ -49,8 +49,16 @@ export function isCardDue(card: QueueCard, now: number): boolean {
   return isCardActive(card) && card.state !== CARD_NEW && card.due < dueCutoff(now);
 }
 
-export function isCardNew(card: QueueCard): boolean {
-  return isCardActive(card) && card.state === CARD_NEW;
+/**
+ * Cartao que nunca foi respondido e ja pode entrar hoje.
+ *
+ * O vencimento entra na conta tambem no cartao novo, e nao so no vencido:
+ * sem isso, adiar um cartao que ainda nao foi estudado nao faria nada - ele
+ * voltaria na fila de hoje mesmo. Cartao novo nasce vencendo na hora, entao
+ * a regra nao muda nada para quem nunca adiou nada.
+ */
+export function isCardNew(card: QueueCard, now: number): boolean {
+  return isCardActive(card) && card.state === CARD_NEW && card.due < dueCutoff(now);
 }
 
 /**
@@ -115,7 +123,7 @@ export function buildReviewQueue<T extends QueueCard>(input: QueueInput<T>): T[]
     .sort((a, b) => a.due - b.due || a.createdAt - b.createdAt);
 
   const fresh = input.cards
-    .filter(isCardNew)
+    .filter((card) => isCardNew(card, input.now))
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
     .slice(0, newCardsRoom(input.newPerDay, input.introducedToday));
 
@@ -136,7 +144,7 @@ export interface QueueCounts {
 /** A conta da fila, sem montar a fila. */
 export function queueCounts<T extends QueueCard>(input: QueueInput<T>): QueueCounts {
   const due = input.cards.filter((card) => isCardDue(card, input.now)).length;
-  const freshAll = input.cards.filter(isCardNew).length;
+  const freshAll = input.cards.filter((card) => isCardNew(card, input.now)).length;
   const room = newCardsRoom(input.newPerDay, input.introducedToday);
   const fresh = Math.min(freshAll, room);
 

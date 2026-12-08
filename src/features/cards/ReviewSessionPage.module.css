@@ -124,6 +124,11 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+/* Uma nota so: acertou a escolha no modo de dois botoes. Ocupa a linha. */
+.buttonsOne {
+  grid-template-columns: 1fr;
+}
+
 .answer {
   display: flex;
   flex-direction: column;

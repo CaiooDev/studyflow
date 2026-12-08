@@ -52,6 +52,15 @@ import {
 import { useCardShortcuts } from './useCardShortcuts.ts';
 import styles from './ReviewSessionPage.module.css';
 
+/** Quantas colunas os botoes de nota ocupam. */
+function columnsFor(count: number): string {
+  if (count === 4) return styles.buttonsFour ?? '';
+  if (count === 3) return styles.buttonsThree ?? '';
+  if (count === 1) return styles.buttonsOne ?? '';
+
+  return '';
+}
+
 /** Arrasto, em pixels, que conta como "pular". */
 const SWIPE_DISTANCE = 70;
 
@@ -449,13 +458,7 @@ export function ReviewSessionPage() {
       <footer className={styles.answers}>
         {revealed ? (
           <div
-            className={`${styles.buttons} ${
-              ratings.length === 4
-                ? styles.buttonsFour
-                : ratings.length === 3
-                  ? styles.buttonsThree
-                  : ''
-            }`}
+            className={`${styles.buttons} ${columnsFor(ratings.length)}`}
             role="group"
             aria-label="Como foi a resposta"
           >

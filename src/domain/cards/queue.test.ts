@@ -56,9 +56,9 @@ describe('isCardDue', () => {
 
 describe('isCardNew', () => {
   it('e novo o que nunca foi respondido e nao foi excluido', () => {
-    expect(isCardNew(card('a', { state: CARD_NEW }))).toBe(true);
-    expect(isCardNew(card('a', { state: CARD_NEW, deletedAt: NOW }))).toBe(false);
-    expect(isCardNew(card('a'))).toBe(false);
+    expect(isCardNew(card('a', { state: CARD_NEW }), NOW)).toBe(true);
+    expect(isCardNew(card('a', { state: CARD_NEW, deletedAt: NOW }), NOW)).toBe(false);
+    expect(isCardNew(card('a'), NOW)).toBe(false);
   });
 });
 
@@ -219,6 +219,15 @@ describe('cartao suspenso', () => {
 describe('postponedDue', () => {
   it('adiar joga o vencimento para a meia-noite que comeca amanha', () => {
     expect(postponedDue(NOW)).toBe(startOfDay(NOW) + DAY_MS);
+  });
+
+  it('adiar um cartao novo tira ele da fila de hoje', () => {
+    // O cartao novo tambem olha para o vencimento: sem isso, "adiar" nao
+    // faria nada com o que ainda nao foi estudado.
+    const adiado = card('a', { state: CARD_NEW, due: postponedDue(NOW) });
+
+    expect(isCardNew(adiado, NOW)).toBe(false);
+    expect(isCardNew(adiado, NOW + DAY_MS)).toBe(true);
   });
 
   it('o cartao adiado some da fila de hoje', () => {
