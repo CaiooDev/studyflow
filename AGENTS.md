@@ -327,7 +327,10 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   **`SubjectChips` saiu de `features/timer/` para `ui/`** (três telas usam) e nasceu o `ui/TextArea`
   — frente e verso têm quebra de linha, e `<input>` não aceita nenhuma.
 - 2026-12-08 — **Falta testar em aparelho real** (iPhone e Android): importar o TSV do glossário,
-  revisar com 2 e com 4 botões e conferir a migração do Dexie 6 → 7 em cima dos dados já instalados.
+  revisar com 2 e com 4 botões e conferir as migrações do Dexie (6 → 8) em cima dos dados já
+  instalados. Da parte nova: criar um cartão de múltipla escolha, importar um arquivo com
+  alternativas, arrastar para a esquerda para pular e conferir que o arrasto **não** vira o cartão
+  seguinte (é o ponto que só o dedo num aparelho de verdade responde).
 
 - 2026-12-08 — **O aviso de nova versão passou a procurar sozinho.** O navegador só verifica o
   service worker quando a página é aberta do zero, e no iPhone o app instalado volta do segundo
@@ -353,7 +356,9 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
      computador: espaço vira, 1 a 4 respondem, S pula, E edita.
   3. **Cartão de múltipla escolha.** 2 a 6 alternativas, uma correta, explicação opcional e a
      chave de embaralhar. Errar registra "De novo" sozinho; acertar oferece as notas de acerto.
-     Dexie na versão 8, seis colunas novas em `public.cards`, 499 testes (eram 490).
+     Dexie na versão 8, seis colunas novas em `public.cards`, 506 testes (eram 490).
+     No caminho apareceu um erro antigo: adiar um cartão **novo** não fazia nada, porque a fila
+     escolhia o cartão novo só pelo estado, sem olhar o vencimento. Agora olha os dois.
 - 2026-12-08 — **Decisões técnicas desses três pedidos.**
   **O `back` do cartão de múltipla escolha** guarda a alternativa correta. Sem isso, cada tela que
   mostra um cartão precisaria perguntar "e se for escolha?" — a lista, a prévia, a busca, o TSV e a
