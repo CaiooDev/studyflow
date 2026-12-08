@@ -116,6 +116,15 @@ alter table public.scheduled_reviews
   add column if not exists start_time text,
   add column if not exists source text not null default 'fsrs';
 
+-- Idem para os cartoes, que ganharam a multipla escolha e a suspensao depois.
+alter table public.cards
+  add column if not exists kind text not null default 'basic',
+  add column if not exists choices jsonb not null default '[]'::jsonb,
+  add column if not exists correct_choice_id text,
+  add column if not exists shuffle_choices boolean not null default true,
+  add column if not exists explanation text not null default '',
+  add column if not exists suspended_at bigint;
+
 alter table public.scheduled_reviews alter column subject_id drop not null;
 
 -- O `add column` nao traz a restricao de valores; numa tabela criada agora ela
@@ -157,6 +166,15 @@ create table if not exists public.cards (
   -- 0 novo, 1 aprendendo, 2 revisao, 3 reaprendendo.
   state smallint not null default 0 check (state between 0 and 3),
   last_review bigint,
+  -- 'basic' = frente e verso; 'choice' = multipla escolha.
+  kind text not null default 'basic',
+  -- Lista de { "id": "a", "text": "..." }. Vazia no cartao de frente e verso.
+  choices jsonb not null default '[]'::jsonb,
+  correct_choice_id text,
+  shuffle_choices boolean not null default true,
+  explanation text not null default '',
+  -- Cartao fora das revisoes ate ser reativado. Nao e exclusao.
+  suspended_at bigint,
   created_at bigint not null,
   updated_at bigint not null,
   deleted_at bigint,

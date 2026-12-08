@@ -7,6 +7,7 @@ import {
   isCardDue,
   isCardNew,
   newCardsRoom,
+  postponedDue,
   queueCounts,
 } from './queue.ts';
 import type { QueueCard, QueueLog } from './queue.ts';
@@ -23,6 +24,7 @@ function card(id: string, patch: Partial<QueueCard> = {}): QueueCard {
     state: CARD_REVIEW,
     createdAt: NOW - DAY_MS,
     deletedAt: null,
+    suspendedAt: null,
     ...patch,
   };
 }
@@ -174,5 +176,55 @@ describe('countActiveCards', () => {
     expect(countActiveCards([{ deletedAt: null }, { deletedAt: NOW }, { deletedAt: null }])).toBe(
       2,
     );
+  });
+});
+
+describe('cartao suspenso', () => {
+  it('nao entra na fila, nem vencido nem novo', () => {
+    const queue = buildReviewQueue({
+      cards: [
+        card('vencido', { suspendedAt: NOW }),
+        card('novo', { state: CARD_NEW, suspendedAt: NOW }),
+        card('ativo'),
+      ],
+      now: NOW,
+      newPerDay: 20,
+      introducedToday: 0,
+    });
+
+    expect(queue.map((c) => c.id)).toEqual(['ativo']);
+  });
+
+  it('tambem some da conta de hoje', () => {
+    const counts = queueCounts({
+      cards: [card('a', { suspendedAt: NOW }), card('b', { state: CARD_NEW, suspendedAt: NOW })],
+      now: NOW,
+      newPerDay: 20,
+      introducedToday: 0,
+    });
+
+    expect(counts).toEqual({ due: 0, fresh: 0, total: 0, held: 0 });
+  });
+
+  it('continua existindo na lista de cartoes', () => {
+    // Suspender nao e excluir: o cartao segue contando na tela da materia.
+    expect(countActiveCards([{ deletedAt: null }])).toBe(1);
+  });
+
+  it('reativado, volta a vencer', () => {
+    expect(isCardDue(card('a', { suspendedAt: null }), NOW)).toBe(true);
+  });
+});
+
+describe('postponedDue', () => {
+  it('adiar joga o vencimento para a meia-noite que comeca amanha', () => {
+    expect(postponedDue(NOW)).toBe(startOfDay(NOW) + DAY_MS);
+  });
+
+  it('o cartao adiado some da fila de hoje', () => {
+    const adiado = card('a', { due: postponedDue(NOW) });
+
+    expect(isCardDue(adiado, NOW)).toBe(false);
+    expect(isCardDue(adiado, NOW + DAY_MS)).toBe(true);
   });
 });

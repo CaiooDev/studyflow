@@ -11,6 +11,8 @@ import {
   TSV_HEADER_LINES,
 } from './tsv.ts';
 import type { PlanCard, PlanSubject, TsvExportCard } from './tsv.ts';
+import { formatChoiceField, parseChoiceField } from './tsv.ts';
+import { basicCardFields } from './choice.ts';
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0, 0);
 
@@ -19,7 +21,15 @@ function subject(id: string, name: string, deletedAt: number | null = null): Pla
 }
 
 function existing(id: string, patch: Partial<PlanCard> = {}): PlanCard {
-  return { id, subjectId: null, front: 'frente', back: 'verso', deletedAt: null, ...patch };
+  return {
+    id,
+    subjectId: null,
+    front: 'frente',
+    back: 'verso',
+    ...basicCardFields(),
+    deletedAt: null,
+    ...patch,
+  };
 }
 
 describe('htmlToText', () => {
@@ -62,7 +72,12 @@ describe('parseTsv', () => {
     const result = parseTsv('malloc\taloca memória\tProgramação\n');
 
     expect(result.rows).toEqual([
-      { front: 'malloc', back: 'aloca memória', subjectName: 'Programação' },
+      {
+        front: 'malloc',
+        back: 'aloca memória',
+        subjectName: 'Programação',
+        ...basicCardFields(),
+      },
     ]);
     expect(result.skipped).toBe(0);
   });
@@ -83,11 +98,22 @@ describe('parseTsv', () => {
     expect(result.skipped).toBe(3);
   });
 
-  it('deixa a materia como null quando a coluna esta vazia e ignora colunas extras', () => {
-    const result = parseTsv('a\tb\t\nc\td\tMatéria\ttag1 tag2');
+  it('deixa a materia como null quando a coluna esta vazia', () => {
+    const result = parseTsv('a\tb\t\nc\td\tMatéria');
 
     expect(result.rows[0]?.subjectName).toBeNull();
-    expect(result.rows[1]).toEqual({ front: 'c', back: 'd', subjectName: 'Matéria' });
+    expect(result.rows[1]).toEqual({
+      front: 'c',
+      back: 'd',
+      subjectName: 'Matéria',
+      ...basicCardFields(),
+    });
+  });
+
+  it('a quarta coluna e a explicacao; da quinta em diante nada e lido', () => {
+    const result = parseTsv('a\tb\tMatéria\tPorque sim\tsobra');
+
+    expect(result.rows[0]).toMatchObject({ back: 'b', explanation: 'Porque sim' });
   });
 
   it('aceita acentos, <br> e fim de linha do Windows', () => {
@@ -97,13 +123,22 @@ describe('parseTsv', () => {
       front: 'Pergunta é?',
       back: 'Linha 1\nLinha 2',
       subjectName: 'Matéria',
+      ...basicCardFields(),
     });
   });
 });
 
 describe('toTsv', () => {
   function card(patch: Partial<TsvExportCard> = {}): TsvExportCard {
-    return { subjectId: null, front: 'a', back: 'b', createdAt: NOW, deletedAt: null, ...patch };
+    return {
+      subjectId: null,
+      front: 'a',
+      back: 'b',
+      ...basicCardFields(),
+      createdAt: NOW,
+      deletedAt: null,
+      ...patch,
+    };
   }
 
   it('escreve o cabecalho e uma linha por cartao', () => {
@@ -163,7 +198,7 @@ describe('toTsv', () => {
     );
 
     expect(parseTsv(text).rows).toEqual([
-      { front: 'A & B', back: 'linha 1\nlinha 2', subjectName: 'Matéria' },
+      { front: 'A & B', back: 'linha 1\nlinha 2', subjectName: 'Matéria', ...basicCardFields() },
     ]);
   });
 });
@@ -199,7 +234,9 @@ describe('planTsvImport', () => {
       subjects: [subject('s1', 'Programação')],
     });
 
-    expect(plan.created).toEqual([{ subjectId: 's1', front: 'malloc', back: 'aloca' }]);
+    expect(plan.created).toEqual([
+      { subjectId: 's1', front: 'malloc', back: 'aloca', ...basicCardFields() },
+    ]);
     expect(plan.updated).toEqual([]);
     expect(plan.unchanged).toBe(0);
   });
@@ -211,7 +248,7 @@ describe('planTsvImport', () => {
       subjects: [subject('s1', 'Programação')],
     });
 
-    expect(plan.updated).toEqual([{ id: 'c1', back: 'aloca memória' }]);
+    expect(plan.updated).toEqual([{ id: 'c1', back: 'aloca memória', ...basicCardFields() }]);
     expect(plan.created).toEqual([]);
   });
 
@@ -239,7 +276,9 @@ describe('planTsvImport', () => {
       subjects: [subject('s1', 'Programação'), subject('s2', 'Banco')],
     });
 
-    expect(plan.created).toEqual([{ subjectId: 's2', front: 'malloc', back: 'outra coisa' }]);
+    expect(plan.created).toEqual([
+      { subjectId: 's2', front: 'malloc', back: 'outra coisa', ...basicCardFields() },
+    ]);
     expect(plan.unchanged).toBe(1);
   });
 
@@ -250,7 +289,9 @@ describe('planTsvImport', () => {
       subjects: [],
     });
 
-    expect(plan.created).toEqual([{ subjectId: null, front: 'malloc', back: 'segundo' }]);
+    expect(plan.created).toEqual([
+      { subjectId: null, front: 'malloc', back: 'segundo', ...basicCardFields() },
+    ]);
     expect(plan.duplicates).toBe(1);
   });
 
@@ -261,7 +302,7 @@ describe('planTsvImport', () => {
       subjects: [],
     });
 
-    expect(plan.updated).toEqual([{ id: 'c1', back: 'diferente' }]);
+    expect(plan.updated).toEqual([{ id: 'c1', back: 'diferente', ...basicCardFields() }]);
     expect(plan.unchanged).toBe(0);
     expect(plan.duplicates).toBe(1);
   });
@@ -288,14 +329,24 @@ describe('planTsvImport', () => {
     expect(plan.unresolved).toBe(1);
   });
 
-  it('o estado do FSRS nunca aparece no plano: so o verso muda', () => {
+  it('o estado do FSRS nunca aparece no plano: so o conteudo muda', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\tnovo verso').rows,
       cards: [existing('c1', { front: 'malloc', back: 'antigo' })],
       subjects: [],
     });
 
-    expect(Object.keys(plan.updated[0] ?? {})).toEqual(['id', 'back']);
+    // Nenhum campo de agendamento (`due`, `stability`, `reps`...) na lista: o
+    // que o importador grava e so o que estava escrito no arquivo.
+    expect(Object.keys(plan.updated[0] ?? {}).sort()).toEqual([
+      'back',
+      'choices',
+      'correctChoiceId',
+      'explanation',
+      'id',
+      'kind',
+      'shuffleChoices',
+    ]);
   });
 });
 
@@ -304,5 +355,259 @@ describe('cardsFileName', () => {
     expect(cardsFileName(new Date(2026, 11, 8, 15, 0).getTime())).toBe(
       'studyflow-cartoes-2026-12-08.tsv',
     );
+  });
+});
+
+describe('multipla escolha no TSV', () => {
+  function card(patch: Partial<TsvExportCard> = {}): TsvExportCard {
+    return {
+      subjectId: null,
+      front: 'a',
+      back: 'b',
+      ...basicCardFields(),
+      createdAt: NOW,
+      deletedAt: null,
+      ...patch,
+    };
+  }
+
+  const LINHA = 'Quem aloca na pilha?\t*O compilador|O programador|O sistema\tProgramação';
+
+  it('le a pergunta, as alternativas e a correta', () => {
+    const row = parseTsv(LINHA).rows[0];
+
+    expect(row).toMatchObject({
+      front: 'Quem aloca na pilha?',
+      kind: 'choice',
+      correctChoiceId: 'a',
+      subjectName: 'Programação',
+      shuffleChoices: true,
+    });
+    expect(row?.choices).toEqual([
+      { id: 'a', text: 'O compilador' },
+      { id: 'b', text: 'O programador' },
+      { id: 'c', text: 'O sistema' },
+    ]);
+  });
+
+  it('o verso de um cartao de escolha e a alternativa correta', () => {
+    // E o que faz a lista, a previa e a deduplicacao continuarem funcionando
+    // sem saber que esse tipo de cartao existe.
+    expect(parseTsv(LINHA).rows[0]?.back).toBe('O compilador');
+  });
+
+  it('a correta pode estar em qualquer posicao', () => {
+    const row = parseTsv('P?\tA|B|*C\tMatéria').rows[0];
+
+    expect(row).toMatchObject({ correctChoiceId: 'c', back: 'C' });
+  });
+
+  it('a quarta coluna vira a explicacao', () => {
+    const row = parseTsv('P?\t*A|B\tMatéria\tPorque A é assim').rows[0];
+
+    expect(row?.explanation).toBe('Porque A é assim');
+  });
+
+  it('"todas as anteriores" prende a ordem das alternativas', () => {
+    const row = parseTsv('P?\tA|B|*Todas as anteriores\t').rows[0];
+
+    expect(row?.shuffleChoices).toBe(false);
+  });
+
+  it('verso com | mas sem marca continua sendo verso comum', () => {
+    const row = parseTsv('P?\tlista: a | b | c\t').rows[0];
+
+    expect(row).toMatchObject({ kind: 'basic', back: 'lista: a | b | c' });
+  });
+
+  it('alternativa que comeca com asterisco de verdade e escrita com barra', () => {
+    const row = parseTsv('P?\t*certa|\\*errada').rows[0];
+
+    expect(row?.choices).toEqual([
+      { id: 'a', text: 'certa' },
+      { id: 'b', text: '*errada' },
+    ]);
+  });
+
+  it('descarta a linha que quis ser escolha e nao deu', () => {
+    // Uma alternativa so, alternativa vazia e alternativas repetidas: em todos
+    // os casos a pessoa escreveu uma pergunta que nao da para responder.
+    const result = parseTsv(['P?\t*so esta|', 'P?\t*igual|igual', 'P?\t*A|B|C|D|E|F|G'].join('\n'));
+
+    expect(result.rows).toEqual([]);
+    expect(result.skipped).toBe(3);
+  });
+
+  it('exporta no formato do StudyFlow e volta igual', () => {
+    const rows = parseTsv(LINHA).rows;
+    const plan = planTsvImport({ rows, cards: [], subjects: [subject('s1', 'Programação')] });
+    const criado = plan.created[0];
+
+    const text = toTsv(
+      [
+        card({
+          subjectId: 's1',
+          front: criado?.front ?? '',
+          back: criado?.back ?? '',
+          kind: 'choice',
+          choices: criado?.choices ?? [],
+          correctChoiceId: criado?.correctChoiceId ?? null,
+        }),
+      ],
+      new Map([['s1', 'Programação']]),
+    );
+
+    expect(parseTsv(text).rows[0]).toMatchObject({
+      front: 'Quem aloca na pilha?',
+      kind: 'choice',
+      back: 'O compilador',
+    });
+  });
+
+  it('exportando para o Anki, a pergunta e as alternativas viram a frente', () => {
+    const escolha = card({
+      front: 'Quem aloca na pilha?',
+      back: 'O compilador',
+      kind: 'choice',
+      choices: [
+        { id: 'a', text: 'O compilador' },
+        { id: 'b', text: 'O programador' },
+      ],
+      correctChoiceId: 'a',
+      explanation: 'A pilha é gerida pelo compilador.',
+    });
+
+    const text = toTsv([escolha], new Map(), 'anki');
+    const linha = text.split('\n')[TSV_HEADER_LINES.length] ?? '';
+    const [frente, verso] = linha.split('\t');
+
+    expect(frente).toBe('Quem aloca na pilha?<br>a) O compilador<br>b) O programador');
+    expect(verso).toBe('Resposta: O compilador<br><br>A pilha é gerida pelo compilador.');
+  });
+
+  it('o arquivo do Anki nao volta a ser multipla escolha: e a troca desse formato', () => {
+    const escolha = card({
+      front: 'P?',
+      back: 'A',
+      kind: 'choice',
+      choices: [
+        { id: 'a', text: 'A' },
+        { id: 'b', text: 'B' },
+      ],
+      correctChoiceId: 'a',
+    });
+
+    const text = toTsv([escolha], new Map(), 'anki');
+
+    expect(parseTsv(text).rows[0]).toMatchObject({ kind: 'basic' });
+  });
+
+  it('o nome do arquivo do Anki e outro', () => {
+    const at = new Date(2026, 11, 8, 15, 0).getTime();
+
+    expect(cardsFileName(at, 'anki')).toBe('studyflow-cartoes-anki-2026-12-08.tsv');
+  });
+
+  it('reimportar a mesma escolha nao muda nada', () => {
+    const rows = parseTsv(LINHA).rows;
+    const row = rows[0];
+    const plan = planTsvImport({
+      rows,
+      cards: [
+        existing('c1', {
+          subjectId: 's1',
+          front: row?.front ?? '',
+          back: row?.back ?? '',
+          kind: 'choice',
+          choices: row?.choices ?? [],
+          correctChoiceId: row?.correctChoiceId ?? null,
+        }),
+      ],
+      subjects: [subject('s1', 'Programação')],
+    });
+
+    expect(plan.unchanged).toBe(1);
+    expect(plan.updated).toEqual([]);
+    expect(plan.created).toEqual([]);
+  });
+
+  it('trocar uma alternativa no arquivo atualiza o cartao', () => {
+    const plan = planTsvImport({
+      rows: parseTsv('P?\t*A|B').rows,
+      cards: [
+        existing('c1', {
+          front: 'P?',
+          back: 'A',
+          kind: 'choice',
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'Z' },
+          ],
+          correctChoiceId: 'a',
+        }),
+      ],
+      subjects: [],
+    });
+
+    expect(plan.updated[0]).toMatchObject({
+      id: 'c1',
+      kind: 'choice',
+      choices: [
+        { id: 'a', text: 'A' },
+        { id: 'b', text: 'B' },
+      ],
+    });
+  });
+
+  it('um cartao comum que vira escolha no arquivo e atualizado, nao duplicado', () => {
+    const plan = planTsvImport({
+      rows: parseTsv('P?\t*A|B').rows,
+      cards: [existing('c1', { front: 'P?', back: 'A' })],
+      subjects: [],
+    });
+
+    expect(plan.created).toEqual([]);
+    expect(plan.updated[0]).toMatchObject({ id: 'c1', kind: 'choice' });
+  });
+});
+
+describe('parseChoiceField', () => {
+  it('sem separador, nao e escolha', () => {
+    expect(parseChoiceField('verso comum')).toEqual({ kind: 'none' });
+  });
+
+  it('com separador e sem marca, nao e escolha', () => {
+    expect(parseChoiceField('a | b')).toEqual({ kind: 'none' });
+  });
+
+  it('a primeira marca manda, se vierem duas', () => {
+    expect(parseChoiceField('*a|*b')).toMatchObject({ correctIndex: 0 });
+  });
+
+  it('escreve de volta com a marca na correta', () => {
+    const texto = formatChoiceField(
+      [
+        { id: 'a', text: 'Um' },
+        { id: 'b', text: 'Dois' },
+      ],
+      'b',
+    );
+
+    expect(texto).toBe('Um|*Dois');
+  });
+
+  it('o separador dentro da alternativa vira barra', () => {
+    expect(formatChoiceField([{ id: 'a', text: 'a|b' }], 'a')).toBe('*a/b');
+  });
+
+  it('o que escreve e o que le se entendem', () => {
+    const choices = [
+      { id: 'a', text: '*especial' },
+      { id: 'b', text: 'normal' },
+    ];
+
+    const field = parseChoiceField(formatChoiceField(choices, 'b'));
+
+    expect(field).toMatchObject({ texts: ['*especial', 'normal'], correctIndex: 1 });
   });
 });

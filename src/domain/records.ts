@@ -15,6 +15,8 @@ import { isBlankCardText } from './cards/text.ts';
 import { isClockTime } from './timeinput.ts';
 import type {
   Card,
+  CardChoice,
+  CardKind,
   CardRating,
   CardState,
   FsrsState,
@@ -289,6 +291,45 @@ export function asFsrsState(value: Record<string, unknown>): FsrsState | null {
   };
 }
 
+/**
+ * As alternativas de um cartao de multipla escolha.
+ *
+ * Alternativa sem texto, repetida ou com id repetido some: um cartao com duas
+ * letras "b" nao tem como dizer qual delas e a correta. Lista que nao e lista
+ * vira lista vazia, e o cartao cai no tratamento de "escolha sem alternativa"
+ * logo abaixo.
+ */
+export function asCardChoices(value: unknown): CardChoice[] {
+  if (!Array.isArray(value)) return [];
+
+  const choices: CardChoice[] = [];
+  const seen = new Set<string>();
+
+  for (const item of value) {
+    if (!isObject(item)) continue;
+
+    const id = asText(item.id);
+    const text = asText(item.text);
+
+    if (id === null || id === '' || text === null || isBlankCardText(text)) continue;
+    if (seen.has(id)) continue;
+
+    seen.add(id);
+    choices.push({ id, text });
+  }
+
+  return choices;
+}
+
+/**
+ * Um cartao.
+ *
+ * Os campos da multipla escolha entraram no formato depois dos outros, entao
+ * ausentes valem o cartao comum de frente e verso - e assim um backup feito
+ * antes desta versao continua abrindo. Cartao que **diz** ser de multipla
+ * escolha mas chega sem alternativas, ou com a correta apontando para o nada,
+ * e recusado: mostra-lo seria uma pergunta sem resposta possivel.
+ */
 export function asCard(value: unknown): Card | null {
   if (!isObject(value)) return null;
 
@@ -297,14 +338,55 @@ export function asCard(value: unknown): Card | null {
   const front = asText(value.front);
   const back = asText(value.back);
   const subjectId = optionalText(value.subjectId);
+  const suspendedAt = asStamp(value.suspendedAt ?? null);
 
   if (!base || fsrs === null || front === null || back === null) return null;
   // Cartao sem materia e normal; `subjectId` que exista e nao seja texto, nao.
   if (subjectId === undefined || subjectId === '') return null;
   // Cartao sem pergunta ou sem resposta nao e cartao. "So espaco" tambem nao.
   if (isBlankCardText(front) || isBlankCardText(back)) return null;
+  if (suspendedAt === undefined) return null;
 
-  return { ...base, ...fsrs, subjectId, front, back };
+  const kind: CardKind = value.kind === 'choice' ? 'choice' : 'basic';
+  const explanation = asText(value.explanation) ?? '';
+
+  if (kind === 'basic') {
+    return {
+      ...base,
+      ...fsrs,
+      subjectId,
+      front,
+      back,
+      kind,
+      choices: [],
+      correctChoiceId: null,
+      shuffleChoices: true,
+      explanation,
+      suspendedAt,
+    };
+  }
+
+  const choices = asCardChoices(value.choices);
+  const correctChoiceId = optionalText(value.correctChoiceId);
+
+  if (choices.length < 2) return null;
+  if (correctChoiceId === undefined || correctChoiceId === null) return null;
+  if (!choices.some((choice) => choice.id === correctChoiceId)) return null;
+
+  return {
+    ...base,
+    ...fsrs,
+    subjectId,
+    front,
+    back,
+    kind,
+    choices,
+    correctChoiceId,
+    // Ausente = embaralha, que e o padrao de quem cria um cartao na tela.
+    shuffleChoices: value.shuffleChoices !== false,
+    explanation,
+    suspendedAt,
+  };
 }
 
 /**

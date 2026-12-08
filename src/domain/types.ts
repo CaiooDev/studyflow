@@ -174,18 +174,57 @@ export interface FsrsState {
   last_review: number | null;
 }
 
+/** Que tipo de cartao e: frente e verso, ou pergunta com alternativas. */
+export type CardKind = 'basic' | 'choice';
+
+/**
+ * Uma alternativa de um cartao de multipla escolha.
+ *
+ * O `id` e uma letra (`a`, `b`, `c`...) dada na ordem em que as alternativas
+ * foram escritas. Ele serve para dizer qual e a correta sem depender da
+ * posicao - que muda, porque na revisao as alternativas sao embaralhadas.
+ */
+export interface CardChoice {
+  id: string;
+  text: string;
+}
+
 /**
  * Cartao de memorizacao (_flashcard_). Vai para a nuvem na v2.
  *
  * Frente e verso sao texto simples. Trecho entre crases vira codigo na tela, e
  * a quebra de linha e respeitada - nada de HTML, que viria de um arquivo de
  * fora e teria de ser limpo antes de aparecer.
+ *
+ * No cartao de multipla escolha (`kind: 'choice'`) a frente e a pergunta, as
+ * alternativas ficam em `choices` e **o verso continua existindo**: ele guarda
+ * o texto da alternativa correta. Isso e de proposito - assim a lista, a
+ * previa, a exportacao e a deduplicacao da importacao continuam funcionando
+ * sem nenhum caso especial, e um cartao de multipla escolha aberto no Anki
+ * ainda e um cartao com resposta.
  */
 export interface Card extends SyncableRecord, FsrsState {
   /** null = cartao sem materia. */
   subjectId: string | null;
   front: string;
   back: string;
+  kind: CardKind;
+  /** Alternativas. Sempre vazio em cartao de frente e verso. */
+  choices: CardChoice[];
+  /** Qual alternativa esta certa. null em cartao de frente e verso. */
+  correctChoiceId: string | null;
+  /** Se as alternativas aparecem fora de ordem na revisao. */
+  shuffleChoices: boolean;
+  /** Comentario mostrado depois da resposta. Vazio = nenhum. */
+  explanation: string;
+  /**
+   * Cartao fora das revisoes ate ser reativado na lista.
+   *
+   * Nao e exclusao: o cartao continua inteiro, com o historico e o estado do
+   * FSRS. E o "deixa esse para depois" de quem importou um bloco grande e nao
+   * quer parte dele agora.
+   */
+  suspendedAt: number | null;
 }
 
 /**

@@ -12,8 +12,9 @@
  */
 import { db } from './db.ts';
 import { createId, now } from './ids.ts';
-import type { Card, CardRating, ReviewLog, Subject } from '../domain/types.ts';
+import type { Card, CardChoice, CardRating, ReviewLog, Subject } from '../domain/types.ts';
 import {
+  basicCardFields,
   buildReviewQueue,
   cardKey,
   countIntroducedToday,
@@ -29,7 +30,7 @@ import type { QueueCounts, TsvImportPlan, TsvRow } from '../domain/cards/index.t
 import { DEFAULT_CARD_RETENTION, DEFAULT_NEW_PER_DAY } from '../domain/cards/settings.ts';
 import { nextOrder, suggestColor, normalizeName } from '../domain/subjects.ts';
 import { startOfDay } from '../domain/time.ts';
-import { dueCutoff } from '../domain/cards/queue.ts';
+import { dueCutoff, postponedDue } from '../domain/cards/queue.ts';
 
 /** Cartoes ativos, do mais novo para o mais antigo. */
 export async function listCards(): Promise<Card[]> {
@@ -53,6 +54,28 @@ export interface CardInput {
   subjectId: string | null;
   front: string;
   back: string;
+  /** Preenchidos so no cartao de multipla escolha. */
+  choices?: CardChoice[];
+  correctChoiceId?: string | null;
+  shuffleChoices?: boolean;
+  explanation?: string;
+}
+
+/** Os campos de tipo de um cartao, a partir do que a tela mandou. */
+function kindFields(input: CardInput) {
+  const choices = input.choices ?? [];
+
+  if (choices.length === 0 || !input.correctChoiceId) {
+    return { ...basicCardFields(), explanation: normalizeCardText(input.explanation ?? '') };
+  }
+
+  return {
+    kind: 'choice' as const,
+    choices,
+    correctChoiceId: input.correctChoiceId,
+    shuffleChoices: input.shuffleChoices ?? true,
+    explanation: normalizeCardText(input.explanation ?? ''),
+  };
 }
 
 /** Cria um cartao. Ele nasce vencendo na hora, pronto para a proxima sessao. */
@@ -65,7 +88,9 @@ export async function createCard(input: CardInput): Promise<string> {
     subjectId: input.subjectId,
     front: normalizeCardText(input.front),
     back: normalizeCardText(input.back),
+    ...kindFields(input),
     ...newCardState(timestamp),
+    suspendedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
     deletedAt: null,
@@ -75,20 +100,61 @@ export async function createCard(input: CardInput): Promise<string> {
 }
 
 /**
- * Muda o texto ou a materia de um cartao. O estado do FSRS nao e tocado:
- * corrigir um erro de digitacao nao pode jogar meses de revisao no lixo.
+ * Muda o texto, a materia ou as alternativas de um cartao. O estado do FSRS
+ * nao e tocado: corrigir um erro de digitacao nao pode jogar meses de revisao
+ * no lixo.
  */
-export async function updateCard(
-  id: string,
-  changes: { front?: string; back?: string; subjectId?: string | null },
-): Promise<void> {
+export async function updateCard(id: string, changes: Partial<CardInput>): Promise<void> {
   const patch: Partial<Card> = { updatedAt: now() };
 
   if (changes.front !== undefined) patch.front = normalizeCardText(changes.front);
   if (changes.back !== undefined) patch.back = normalizeCardText(changes.back);
   if (changes.subjectId !== undefined) patch.subjectId = changes.subjectId;
 
+  // O tipo so e mexido quando a tela manda alternativas - e ela sempre manda
+  // as duas coisas juntas, porque o formulario conhece o cartao inteiro.
+  if (changes.choices !== undefined || changes.correctChoiceId !== undefined) {
+    Object.assign(
+      patch,
+      kindFields({
+        subjectId: changes.subjectId ?? null,
+        front: changes.front ?? '',
+        back: changes.back ?? '',
+        choices: changes.choices ?? [],
+        correctChoiceId: changes.correctChoiceId ?? null,
+        shuffleChoices: changes.shuffleChoices ?? true,
+        explanation: changes.explanation ?? '',
+      }),
+    );
+  } else if (changes.explanation !== undefined) {
+    patch.explanation = normalizeCardText(changes.explanation);
+  }
+
   await db.cards.update(id, patch);
+}
+
+/**
+ * Empurra o cartao para amanha, sem resposta nenhuma.
+ *
+ * O estado do FSRS fica exatamente como estava: nao houve revisao, so um "hoje
+ * nao". Por isso nada e gravado no historico - inventar uma resposta ali
+ * estragaria a conta de cartoes novos do dia e os pesos de um dia.
+ */
+export async function postponeCard(id: string): Promise<void> {
+  const timestamp = now();
+
+  await db.cards.update(id, { due: postponedDue(timestamp), updatedAt: timestamp });
+}
+
+/** Tira o cartao das revisoes ate ele ser reativado na lista. */
+export async function suspendCard(id: string): Promise<void> {
+  const timestamp = now();
+
+  await db.cards.update(id, { suspendedAt: timestamp, updatedAt: timestamp });
+}
+
+export async function resumeCard(id: string): Promise<void> {
+  await db.cards.update(id, { suspendedAt: null, updatedAt: now() });
 }
 
 /** Exclusao mole, como no resto do app: da para desfazer. */
@@ -290,7 +356,13 @@ export async function importCardsTsv(rows: readonly TsvRow[]): Promise<TsvImport
       subjectId: item.subjectId,
       front: item.front,
       back: item.back,
+      kind: item.kind,
+      choices: item.choices,
+      correctChoiceId: item.correctChoiceId,
+      shuffleChoices: item.shuffleChoices,
+      explanation: item.explanation,
       ...newCardState(timestamp),
+      suspendedAt: null,
       createdAt: timestamp,
       updatedAt: timestamp,
       deletedAt: null,
@@ -299,7 +371,15 @@ export async function importCardsTsv(rows: readonly TsvRow[]): Promise<TsvImport
     if (newCards.length > 0) await db.cards.bulkAdd(newCards);
 
     for (const change of plan.updated) {
-      await db.cards.update(change.id, { back: change.back, updatedAt: timestamp });
+      await db.cards.update(change.id, {
+        back: change.back,
+        kind: change.kind,
+        choices: change.choices,
+        correctChoiceId: change.correctChoiceId,
+        shuffleChoices: change.shuffleChoices,
+        explanation: change.explanation,
+        updatedAt: timestamp,
+      });
     }
 
     return {

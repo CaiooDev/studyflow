@@ -160,6 +160,15 @@ export function cardToRow(card: Card, userId: string): RemoteRow {
     lapses: card.lapses,
     state: card.state,
     last_review: card.last_review,
+    kind: card.kind,
+    // As alternativas viajam como JSON (coluna `jsonb`): elas sao uma lista de
+    // tamanho variavel, e espalhar isso em colunas seria inventar uma tabela
+    // nova para algo que nunca e consultado em separado.
+    choices: card.choices,
+    correct_choice_id: card.correctChoiceId,
+    shuffle_choices: card.shuffleChoices,
+    explanation: card.explanation,
+    suspended_at: card.suspendedAt,
   };
 }
 
@@ -278,6 +287,14 @@ export function rowToCard(row: unknown): Card | null {
     lapses: row.lapses,
     state: row.state,
     last_review: row.last_review ?? null,
+    // Linha gravada por uma versao antiga do app nao tem as colunas novas: ela
+    // e um cartao de frente e verso, que e o que ela sempre foi.
+    kind: row.kind ?? 'basic',
+    choices: row.choices ?? [],
+    correctChoiceId: row.correct_choice_id ?? null,
+    shuffleChoices: row.shuffle_choices ?? true,
+    explanation: row.explanation ?? '',
+    suspendedAt: row.suspended_at ?? null,
   });
 }
 

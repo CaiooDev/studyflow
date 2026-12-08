@@ -119,6 +119,34 @@ export class StudyFlowDatabase extends Dexie {
       cards: 'id, subjectId, due, state, updatedAt, [state+due]',
       reviewLogs: 'id, cardId, reviewedAt, updatedAt',
     });
+
+    /*
+     * Versao 8: tipo do cartao (frente e verso ou multipla escolha), as
+     * alternativas, a explicacao e a suspensao.
+     *
+     * A forma da tabela nao muda - nenhum dos campos novos e indexado, e
+     * `suspendedAt` nem poderia ser (o IndexedDB nao indexa null). O que
+     * interessa e o `upgrade`: os cartoes ja gravados precisam ganhar os
+     * campos, senao o leitor desconfiado do backup e da sincronizacao
+     * recusaria cada um deles. Cartao antigo e sempre de frente e verso.
+     */
+    this.version(8)
+      .stores({
+        cards: 'id, subjectId, due, state, updatedAt, [state+due]',
+      })
+      .upgrade((tx) =>
+        tx
+          .table<Record<string, unknown>>('cards')
+          .toCollection()
+          .modify((card) => {
+            card.kind ??= 'basic';
+            card.choices ??= [];
+            card.correctChoiceId ??= null;
+            card.shuffleChoices ??= true;
+            card.explanation ??= '';
+            card.suspendedAt ??= null;
+          }),
+      );
   }
 }
 

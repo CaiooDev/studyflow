@@ -17,6 +17,18 @@ export interface QueueCard {
   state: CardState;
   createdAt: number;
   deletedAt: number | null;
+  /** Cartao fora das revisoes ate ser reativado. */
+  suspendedAt: number | null;
+}
+
+/**
+ * Cartao que pode entrar na fila: existe e nao esta suspenso.
+ *
+ * Suspender nao e excluir - o cartao continua na lista, com o historico e o
+ * estado do FSRS inteiros. Ele so nao e sorteado para revisar.
+ */
+export function isCardActive(card: QueueCard): boolean {
+  return card.deletedAt === null && card.suspendedAt === null;
 }
 
 /** O que a fila precisa saber de uma resposta ja dada. */
@@ -34,11 +46,22 @@ export function dueCutoff(now: number): number {
 
 /** Cartao ativo, ja estudado alguma vez, com vencimento dentro do dia. */
 export function isCardDue(card: QueueCard, now: number): boolean {
-  return card.deletedAt === null && card.state !== CARD_NEW && card.due < dueCutoff(now);
+  return isCardActive(card) && card.state !== CARD_NEW && card.due < dueCutoff(now);
 }
 
 export function isCardNew(card: QueueCard): boolean {
-  return card.deletedAt === null && card.state === CARD_NEW;
+  return isCardActive(card) && card.state === CARD_NEW;
+}
+
+/**
+ * Para quando o cartao e adiado: a meia-noite que comeca o dia seguinte.
+ *
+ * Adiar nao toca no estado do FSRS, so empurra o vencimento - o cartao volta
+ * amanha exatamente como estava.
+ */
+export function postponedDue(now: number): number {
+  // Mesma meia-noite que fecha o dia de hoje: vencer nela e vencer amanha.
+  return dueCutoff(now);
 }
 
 /**
@@ -120,7 +143,7 @@ export function queueCounts<T extends QueueCard>(input: QueueInput<T>): QueueCou
   return { due, fresh, total: due + fresh, held: freshAll - fresh };
 }
 
-/** Quantos cartoes ativos existem (o numero que a tela da materia mostra). */
+/** Quantos cartoes existem (o numero que a tela da materia mostra). */
 export function countActiveCards(cards: readonly { deletedAt: number | null }[]): number {
   return cards.filter((card) => card.deletedAt === null).length;
 }

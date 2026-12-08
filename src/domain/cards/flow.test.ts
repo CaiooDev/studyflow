@@ -17,6 +17,7 @@ import type { BackupData } from '../backup.ts';
 import { mergeRecords } from '../records.ts';
 import { DAY_MS, startOfDay } from '../time.ts';
 import type { Card, CardRating, ReviewLog, Subject } from '../types.ts';
+import { basicCardFields } from './choice.ts';
 import { buildReviewQueue, countIntroducedToday, queueCounts } from './queue.ts';
 import { gradeCard, newCardState } from './scheduler.ts';
 import { answerCard, isSessionDone, revealAnswer, startSession } from './session.ts';
@@ -58,7 +59,9 @@ function createCards(plan: ReturnType<typeof planTsvImport>, at: number, startAt
     subjectId: item.subjectId,
     front: item.front,
     back: item.back,
+    ...basicCardFields(),
     ...newCardState(at),
+    suspendedAt: null,
     createdAt: at + index,
     updatedAt: at + index,
     deletedAt: null,
@@ -312,7 +315,11 @@ describe('exportar e reimportar o TSV', () => {
     });
 
     expect(plan.updated).toEqual([
-      { id: revisado.id, back: 'Uma variável que guarda o endereço de outra' },
+      {
+        id: revisado.id,
+        back: 'Uma variável que guarda o endereço de outra',
+        ...basicCardFields(),
+      },
     ]);
     expect(plan.created).toEqual([]);
     expect(plan.unchanged).toBe(4);
