@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cardToRow,
   lessonToRow,
   nextPullCursor,
   nextPushCursor,
@@ -8,8 +9,11 @@ import {
   pullSince,
   questionLogToRow,
   REMOTE_TABLE,
+  reviewLogToRow,
+  rowToCard,
   rowToLesson,
   rowToQuestionLog,
+  rowToReviewLog,
   rowToScheduledReview,
   rowToSession,
   rowToSubject,
@@ -19,7 +23,51 @@ import {
   subjectToRow,
   SYNC_TABLES,
 } from './sync.ts';
-import type { Lesson, QuestionLog, ScheduledReview, StudySession, Subject } from './types.ts';
+import type {
+  Card,
+  Lesson,
+  QuestionLog,
+  ReviewLog,
+  ScheduledReview,
+  StudySession,
+  Subject,
+} from './types.ts';
+
+const CARD: Card = {
+  id: 'c1',
+  subjectId: 's1',
+  front: 'O que é `malloc`?',
+  back: 'Aloca memória\nno heap',
+  due: 9000,
+  stability: 3.17,
+  difficulty: 5.28,
+  elapsed_days: 1,
+  scheduled_days: 3,
+  learning_steps: 0,
+  reps: 2,
+  lapses: 1,
+  state: 2,
+  last_review: 8000,
+  createdAt: 10,
+  updatedAt: 20,
+  deletedAt: null,
+};
+
+const REVIEW_LOG: ReviewLog = {
+  id: 'rl1',
+  cardId: 'c1',
+  rating: 3,
+  reviewedAt: 8000,
+  state: 0,
+  due: 8000,
+  stability: 0,
+  difficulty: 0,
+  elapsed_days: 0,
+  scheduled_days: 0,
+  createdAt: 8000,
+  updatedAt: 8000,
+  deletedAt: null,
+};
 
 const USER = '11111111-1111-4111-8111-111111111111';
 
@@ -95,6 +143,8 @@ describe('tabelas', () => {
   it('traduz o nome de cada tabela para o servidor', () => {
     expect(REMOTE_TABLE.questionLogs).toBe('question_logs');
     expect(REMOTE_TABLE.scheduledReviews).toBe('scheduled_reviews');
+    expect(REMOTE_TABLE.cards).toBe('cards');
+    expect(REMOTE_TABLE.reviewLogs).toBe('review_logs');
   });
 
   it('envia as materias antes das aulas e das sessoes', () => {
@@ -197,6 +247,59 @@ describe('ida e volta', () => {
 
     expect(rowToSubject({ ...row, created_at: null })).toBeNull();
     expect(rowToSubject({ ...row, updated_at: undefined })).toBeNull();
+  });
+});
+
+describe('ida e volta dos cartoes', () => {
+  it('leva e traz o cartao com o estado do FSRS inteiro', () => {
+    const row = cardToRow(CARD, USER);
+
+    expect(row).toMatchObject({
+      user_id: USER,
+      subject_id: 's1',
+      scheduled_days: 3,
+      last_review: 8000,
+      state: 2,
+    });
+    expect(rowToCard(asServerRow(row))).toEqual(CARD);
+  });
+
+  it('leva e traz o cartao sem materia e nunca revisado', () => {
+    const card: Card = {
+      ...CARD,
+      subjectId: null,
+      state: 0,
+      stability: 0,
+      difficulty: 0,
+      reps: 0,
+      lapses: 0,
+      last_review: null,
+    };
+
+    expect(rowToCard(asServerRow(cardToRow(card, USER)))).toEqual(card);
+  });
+
+  it('entende a coluna `learning_steps` vazia como zero', () => {
+    const row = { ...cardToRow(CARD, USER), learning_steps: null };
+
+    expect(rowToCard(asServerRow(row))?.learning_steps).toBe(0);
+  });
+
+  it('leva e traz a resposta do historico', () => {
+    const row = reviewLogToRow(REVIEW_LOG, USER);
+
+    expect(row).toMatchObject({ card_id: 'c1', rating: 3, reviewed_at: 8000 });
+    expect(rowToReviewLog(asServerRow(row))).toEqual(REVIEW_LOG);
+  });
+
+  it('descarta linha de cartao estragada, em vez de remendar', () => {
+    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), front: null }))).toBeNull();
+    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), state: 9 }))).toBeNull();
+    expect(rowToCard('nem objeto')).toBeNull();
+
+    expect(
+      rowToReviewLog(asServerRow({ ...reviewLogToRow(REVIEW_LOG, USER), rating: 0 })),
+    ).toBeNull();
   });
 });
 

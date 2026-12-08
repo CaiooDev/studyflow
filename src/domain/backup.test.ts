@@ -73,6 +73,44 @@ const DADOS: BackupData = {
       deletedAt: null,
     },
   ],
+  cards: [
+    {
+      id: 'c1',
+      subjectId: 's1',
+      front: 'O que é um ponteiro?',
+      back: 'Uma variável que guarda um endereço',
+      due: 9000,
+      stability: 3.17,
+      difficulty: 5.28,
+      elapsed_days: 0,
+      scheduled_days: 3,
+      learning_steps: 0,
+      reps: 1,
+      lapses: 0,
+      state: 2,
+      last_review: 8000,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    },
+  ],
+  reviewLogs: [
+    {
+      id: 'rl1',
+      cardId: 'c1',
+      rating: 3,
+      reviewedAt: 8000,
+      state: 0,
+      due: 8000,
+      stability: 0,
+      difficulty: 0,
+      elapsed_days: 0,
+      scheduled_days: 0,
+      createdAt: 8000,
+      updatedAt: 8000,
+      deletedAt: null,
+    },
+  ],
 };
 
 describe('buildBackup', () => {
@@ -265,5 +303,109 @@ describe('parseBackup com revisoes agendadas', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.parsed.file.data.scheduledReviews).toEqual([review]);
+  });
+});
+
+describe('parseBackup com cartoes', () => {
+  function file(data: unknown) {
+    return JSON.stringify({ app: 'studyflow', format: 1, exportedAt: 1, appVersion: '1', data });
+  }
+
+  it('le o cartao e o historico de respostas', () => {
+    const result = parseBackup(file(DADOS));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual(DADOS.cards);
+    expect(result.parsed.file.data.reviewLogs).toEqual(DADOS.reviewLogs);
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('entende arquivo antigo, sem as listas, como nenhum cartao', () => {
+    const result = parseBackup(file({ subjects: DADOS.subjects }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual([]);
+    expect(result.parsed.file.data.reviewLogs).toEqual([]);
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('aceita cartao sem materia', () => {
+    const card = { ...DADOS.cards[0], subjectId: null };
+    const result = parseBackup(file({ ...DADOS, cards: [card] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual([card]);
+  });
+
+  it('aceita cartao sem o passo de aprendizado, lendo como zero', () => {
+    // Arquivo gerado antes de o campo existir: a lista chega sem ele.
+    const card: Record<string, unknown> = { ...DADOS.cards[0] };
+    delete card.learning_steps;
+
+    const result = parseBackup(file({ ...DADOS, cards: [card] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]?.learning_steps).toBe(0);
+  });
+
+  it('joga fora cartao sem frente, sem verso ou com estado estragado', () => {
+    const card = DADOS.cards[0];
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        cards: [
+          { ...card, front: '' },
+          { ...card, back: '   ' },
+          { ...card, state: 9 },
+          { ...card, due: null },
+          { ...card, stability: -1 },
+          { ...card, subjectId: 7 },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual([]);
+    expect(result.parsed.skipped).toBe(6);
+  });
+
+  it('joga fora resposta sem cartao, com nota estranha ou sem data', () => {
+    const log = DADOS.reviewLogs[0];
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        reviewLogs: [
+          { ...log, cardId: '' },
+          { ...log, rating: 5 },
+          { ...log, rating: 0 },
+          { ...log, reviewedAt: 'ontem' },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.reviewLogs).toEqual([]);
+    expect(result.parsed.skipped).toBe(4);
+  });
+
+  it('nao duplica resposta ao reimportar: o id e sempre o mesmo', () => {
+    const result = parseBackup(file(DADOS));
+    const again = parseBackup(file(DADOS));
+
+    expect(result.ok && again.ok).toBe(true);
+    if (!result.ok || !again.ok) return;
+
+    const ids = [
+      ...result.parsed.file.data.reviewLogs.map((log) => log.id),
+      ...again.parsed.file.data.reviewLogs.map((log) => log.id),
+    ];
+
+    expect(new Set(ids).size).toBe(1);
   });
 });

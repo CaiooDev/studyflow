@@ -6,8 +6,10 @@
 import { db } from './db.ts';
 import { now } from './ids.ts';
 import type {
+  Card,
   Lesson,
   QuestionLog,
+  ReviewLog,
   ScheduledReview,
   StudySession,
   Subject,
@@ -56,6 +58,8 @@ export interface LocalRecords {
   sessions: StudySession[];
   questionLogs: QuestionLog[];
   scheduledReviews: ScheduledReview[];
+  cards: Card[];
+  reviewLogs: ReviewLog[];
 }
 
 /**
@@ -63,13 +67,16 @@ export interface LocalRecords {
  * exclusao aqui e um campo preenchido, nao um registro que sumiu.
  */
 export async function collectOutgoing(since: number): Promise<LocalRecords> {
-  const [subjects, lessons, sessions, questionLogs, scheduledReviews] = await Promise.all([
-    db.subjects.toArray(),
-    db.lessons.toArray(),
-    db.sessions.toArray(),
-    db.questionLogs.toArray(),
-    db.scheduledReviews.toArray(),
-  ]);
+  const [subjects, lessons, sessions, questionLogs, scheduledReviews, cards, reviewLogs] =
+    await Promise.all([
+      db.subjects.toArray(),
+      db.lessons.toArray(),
+      db.sessions.toArray(),
+      db.questionLogs.toArray(),
+      db.scheduledReviews.toArray(),
+      db.cards.toArray(),
+      db.reviewLogs.toArray(),
+    ]);
 
   return {
     subjects: pickOutgoing(subjects, since),
@@ -77,6 +84,8 @@ export async function collectOutgoing(since: number): Promise<LocalRecords> {
     sessions: pickOutgoing(sessions, since),
     questionLogs: pickOutgoing(questionLogs, since),
     scheduledReviews: pickOutgoing(scheduledReviews, since),
+    cards: pickOutgoing(cards, since),
+    reviewLogs: pickOutgoing(reviewLogs, since),
   };
 }
 
@@ -86,7 +95,9 @@ export function countRecords(records: LocalRecords): number {
     records.lessons.length +
     records.sessions.length +
     records.questionLogs.length +
-    records.scheduledReviews.length
+    records.scheduledReviews.length +
+    records.cards.length +
+    records.reviewLogs.length
   );
 }
 
@@ -104,7 +115,15 @@ export interface ApplyResult {
  * permite pedir os registros com folga.
  */
 export async function applyIncoming(incoming: Partial<LocalRecords>): Promise<ApplyResult> {
-  const tables = [db.subjects, db.lessons, db.sessions, db.questionLogs, db.scheduledReviews];
+  const tables = [
+    db.subjects,
+    db.lessons,
+    db.sessions,
+    db.questionLogs,
+    db.scheduledReviews,
+    db.cards,
+    db.reviewLogs,
+  ];
 
   return db.transaction('rw', tables, async () => {
     let added = 0;
@@ -128,6 +147,8 @@ export async function applyIncoming(incoming: Partial<LocalRecords>): Promise<Ap
     await apply(db.sessions, incoming.sessions);
     await apply(db.questionLogs, incoming.questionLogs);
     await apply(db.scheduledReviews, incoming.scheduledReviews);
+    await apply(db.cards, incoming.cards);
+    await apply(db.reviewLogs, incoming.reviewLogs);
 
     return { added, updated };
   });
@@ -146,6 +167,10 @@ export async function countLocal(table: SyncTable): Promise<number> {
       return db.questionLogs.count();
     case 'scheduledReviews':
       return db.scheduledReviews.count();
+    case 'cards':
+      return db.cards.count();
+    case 'reviewLogs':
+      return db.reviewLogs.count();
   }
 }
 
@@ -160,7 +185,16 @@ export async function countLocal(table: SyncTable): Promise<number> {
 export async function wipeLocalData(): Promise<void> {
   await db.transaction(
     'rw',
-    [db.subjects, db.lessons, db.sessions, db.questionLogs, db.scheduledReviews, db.syncState],
+    [
+      db.subjects,
+      db.lessons,
+      db.sessions,
+      db.questionLogs,
+      db.scheduledReviews,
+      db.cards,
+      db.reviewLogs,
+      db.syncState,
+    ],
     async () => {
       await Promise.all([
         db.subjects.clear(),
@@ -168,6 +202,8 @@ export async function wipeLocalData(): Promise<void> {
         db.sessions.clear(),
         db.questionLogs.clear(),
         db.scheduledReviews.clear(),
+        db.cards.clear(),
+        db.reviewLogs.clear(),
       ]);
 
       await db.syncState.put({ ...INITIAL_STATE });

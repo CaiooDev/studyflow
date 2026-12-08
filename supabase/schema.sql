@@ -130,6 +130,71 @@ begin
   end if;
 end $$;
 
+
+-- ----------------------------------------------------------------- cartoes
+--
+-- Os campos do FSRS tem os mesmos nomes do aparelho (e da biblioteca
+-- `ts-fsrs`), entao a linha e o registro sao a mesma coisa escrita duas vezes,
+-- sem traducao no caminho. As datas sao `bigint` de milissegundos, como todas
+-- as outras aqui.
+
+create table if not exists public.cards (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  -- Vazio = cartao sem materia.
+  subject_id uuid,
+  front text not null,
+  back text not null,
+  -- Quando o cartao volta a aparecer.
+  due bigint not null,
+  stability double precision not null default 0,
+  difficulty double precision not null default 0,
+  elapsed_days integer not null default 0,
+  scheduled_days integer not null default 0,
+  learning_steps integer not null default 0,
+  reps integer not null default 0 check (reps >= 0),
+  lapses integer not null default 0 check (lapses >= 0),
+  -- 0 novo, 1 aprendendo, 2 revisao, 3 reaprendendo.
+  state smallint not null default 0 check (state between 0 and 3),
+  last_review bigint,
+  created_at bigint not null,
+  updated_at bigint not null,
+  deleted_at bigint,
+  server_updated_at timestamptz not null default now()
+);
+
+-- ------------------------------------------------- historico de respostas
+--
+-- Tabela **so de acrescentar**: o app nunca atualiza nem apaga uma linha daqui.
+-- Por isso `updated_at` e sempre igual a `created_at` e `deleted_at` fica
+-- sempre vazio - as colunas existem para esta tabela viajar pelo mesmo caminho
+-- de sincronizacao de todas as outras. Os campos de estado sao os do cartao
+-- **antes** daquela resposta.
+
+create table if not exists public.review_logs (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  card_id uuid not null,
+  -- 1 errei, 2 dificil, 3 bom, 4 facil.
+  rating smallint not null check (rating between 1 and 4),
+  reviewed_at bigint not null,
+  state smallint not null check (state between 0 and 3),
+  due bigint not null,
+  stability double precision not null,
+  difficulty double precision not null,
+  elapsed_days integer not null default 0,
+  scheduled_days integer not null default 0,
+  created_at bigint not null,
+  updated_at bigint not null,
+  deleted_at bigint,
+  server_updated_at timestamptz not null default now()
+);
+
+-- Achar rapido as respostas de um cartao (e as de um dia, na conta de quantos
+-- cartoes novos entraram hoje).
+create index if not exists review_logs_card_id_idx on public.review_logs (user_id, card_id);
+create index if not exists review_logs_reviewed_at_idx on public.review_logs (user_id, reviewed_at);
+
 -- ------------------------------------------------- carimbo do servidor
 
 create or replace function public.touch_server_updated_at()
@@ -148,7 +213,8 @@ declare
   t text;
 begin
   foreach t in array array[
-    'subjects', 'lessons', 'sessions', 'question_logs', 'scheduled_reviews'
+    'subjects', 'lessons', 'sessions', 'question_logs', 'scheduled_reviews',
+    'cards', 'review_logs'
   ]
   loop
     execute format('drop trigger if exists touch_server_updated_at on public.%I', t);

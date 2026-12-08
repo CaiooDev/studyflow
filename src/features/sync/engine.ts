@@ -18,13 +18,17 @@ import {
   nextPushCursor,
   pullSince,
   REMOTE_TABLE,
+  rowToCard,
   rowToLesson,
   rowToQuestionLog,
+  rowToReviewLog,
   rowToScheduledReview,
   rowToSession,
   rowToSubject,
+  cardToRow,
   lessonToRow,
   questionLogToRow,
+  reviewLogToRow,
   scheduledReviewToRow,
   sessionToRow,
   subjectToRow,
@@ -81,6 +85,16 @@ async function push(outgoing: LocalRecords, userId: string): Promise<void> {
   await upsertInChunks(
     REMOTE_TABLE.scheduledReviews,
     outgoing.scheduledReviews.map((record) => scheduledReviewToRow(record, userId)),
+  );
+  await upsertInChunks(
+    REMOTE_TABLE.cards,
+    outgoing.cards.map((record) => cardToRow(record, userId)),
+  );
+  // O historico vai por ultimo: ele e o que mais cresce e o que menos doi
+  // chegar depois, porque nenhuma tela depende dele para funcionar.
+  await upsertInChunks(
+    REMOTE_TABLE.reviewLogs,
+    outgoing.reviewLogs.map((record) => reviewLogToRow(record, userId)),
   );
 }
 
@@ -146,6 +160,8 @@ async function run(): Promise<SyncOutcome> {
     ...outgoing.sessions,
     ...outgoing.questionLogs,
     ...outgoing.scheduledReviews,
+    ...outgoing.cards,
+    ...outgoing.reviewLogs,
   ];
   const pushCursor = nextPushCursor(everything, state.pushCursor);
 
@@ -161,12 +177,17 @@ async function run(): Promise<SyncOutcome> {
     rowToScheduledReview,
   );
 
+  const cards = await pullTable(REMOTE_TABLE.cards, since, rowToCard);
+  const reviewLogs = await pullTable(REMOTE_TABLE.reviewLogs, since, rowToReviewLog);
+
   const applied = await applyIncoming({
     subjects: subjects.records,
     lessons: lessons.records,
     sessions: sessions.records,
     questionLogs: questionLogs.records,
     scheduledReviews: scheduledReviews.records,
+    cards: cards.records,
+    reviewLogs: reviewLogs.records,
   });
 
   const pullCursor = nextPullCursor(
@@ -176,6 +197,8 @@ async function run(): Promise<SyncOutcome> {
       ...sessions.rows,
       ...questionLogs.rows,
       ...scheduledReviews.rows,
+      ...cards.rows,
+      ...reviewLogs.rows,
     ],
     state.pullCursor,
   );

@@ -8,10 +8,20 @@
  * E a mesma regra que a sincronizacao da v2 vai usar, entao ela ja nasce aqui,
  * pura e testada.
  */
-import type { Lesson, QuestionLog, ScheduledReview, StudySession, Subject } from './types.ts';
+import type {
+  Card,
+  Lesson,
+  QuestionLog,
+  ReviewLog,
+  ScheduledReview,
+  StudySession,
+  Subject,
+} from './types.ts';
 import {
+  asCard,
   asLesson,
   asQuestionLog,
+  asReviewLog,
   asScheduledReview,
   asSession,
   asSubject,
@@ -38,6 +48,14 @@ export interface BackupData {
   questionLogs: QuestionLog[];
   /** Revisoes espacadas. Tambem chegou depois do formato 1. */
   scheduledReviews: ScheduledReview[];
+  /** Cartoes de memorizacao. Chegaram na Etapa 4.5, pelo mesmo caminho. */
+  cards: Card[];
+  /**
+   * Historico de respostas dos cartoes. Como ele so cresce e nunca muda,
+   * juntar por `id` e exatamente nao duplicar: reimportar o mesmo arquivo nao
+   * cria uma segunda copia de resposta nenhuma.
+   */
+  reviewLogs: ReviewLog[];
 }
 
 export interface BackupFile {
@@ -105,6 +123,8 @@ export function parseBackup(text: string): BackupParseResult {
   const sessions = readList(raw.data.sessions, asSession);
   const questionLogs = readList(raw.data.questionLogs, asQuestionLog);
   const scheduledReviews = readList(raw.data.scheduledReviews, asScheduledReview);
+  const cards = readList(raw.data.cards, asCard);
+  const reviewLogs = readList(raw.data.reviewLogs, asReviewLog);
 
   return {
     ok: true,
@@ -120,6 +140,8 @@ export function parseBackup(text: string): BackupParseResult {
           sessions: sessions.items,
           questionLogs: questionLogs.items,
           scheduledReviews: scheduledReviews.items,
+          cards: cards.items,
+          reviewLogs: reviewLogs.items,
         },
       },
       skipped:
@@ -127,7 +149,9 @@ export function parseBackup(text: string): BackupParseResult {
         lessons.skipped +
         sessions.skipped +
         questionLogs.skipped +
-        scheduledReviews.skipped,
+        scheduledReviews.skipped +
+        cards.skipped +
+        reviewLogs.skipped,
     },
   };
 }

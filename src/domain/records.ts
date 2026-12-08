@@ -11,10 +11,16 @@
  * tem o `updatedAt` maior (_last-write-wins_). E a mesma regra para o backup em
  * arquivo e para a sincronizacao na nuvem.
  */
+import { isBlankCardText } from './cards/text.ts';
 import { isClockTime } from './timeinput.ts';
 import type {
+  Card,
+  CardRating,
+  CardState,
+  FsrsState,
   Lesson,
   QuestionLog,
+  ReviewLog,
   ReviewSource,
   ReviewStatus,
   ScheduledReview,
@@ -229,6 +235,117 @@ export function asScheduledReview(value: unknown): ScheduledReview | null {
     stability,
     difficulty,
     source,
+  };
+}
+
+
+// ------------------------------------------------------------------ cartoes
+
+/** Fase do aprendizado: 0 novo, 1 aprendendo, 2 revisao, 3 reaprendendo. */
+export function asCardState(value: unknown): CardState | null {
+  return value === 0 || value === 1 || value === 2 || value === 3 ? value : null;
+}
+
+/** Nota de uma resposta: 1 a 4. */
+export function asCardRating(value: unknown): CardRating | null {
+  return value === 1 || value === 2 || value === 3 || value === 4 ? value : null;
+}
+
+/**
+ * O estado FSRS de um cartao.
+ *
+ * `learning_steps` entrou no formato depois dos outros campos, entao ausente
+ * vale zero - o resto e obrigatorio, porque um cartao com a estabilidade
+ * faltando nao pode ser agendado e nao faria sentido remendar com um palpite.
+ */
+export function asFsrsState(value: Record<string, unknown>): FsrsState | null {
+  const due = asNumber(value.due);
+  const stability = asNumber(value.stability);
+  const difficulty = asNumber(value.difficulty);
+  const elapsedDays = asNumber(value.elapsed_days);
+  const scheduledDays = asNumber(value.scheduled_days);
+  const reps = asNumber(value.reps);
+  const lapses = asNumber(value.lapses);
+  const state = asCardState(value.state);
+  const lastReview = asStamp(value.last_review);
+  const learningSteps = asNumber(value.learning_steps) ?? 0;
+
+  if (due === null || stability === null || difficulty === null) return null;
+  if (elapsedDays === null || scheduledDays === null) return null;
+  if (reps === null || lapses === null || state === null) return null;
+  if (lastReview === undefined) return null;
+  if (stability < 0 || difficulty < 0 || reps < 0 || lapses < 0) return null;
+
+  return {
+    due,
+    stability,
+    difficulty,
+    elapsed_days: elapsedDays,
+    scheduled_days: scheduledDays,
+    learning_steps: learningSteps,
+    reps,
+    lapses,
+    state,
+    last_review: lastReview,
+  };
+}
+
+export function asCard(value: unknown): Card | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const fsrs = asFsrsState(value);
+  const front = asText(value.front);
+  const back = asText(value.back);
+  const subjectId = optionalText(value.subjectId);
+
+  if (!base || fsrs === null || front === null || back === null) return null;
+  // Cartao sem materia e normal; `subjectId` que exista e nao seja texto, nao.
+  if (subjectId === undefined || subjectId === '') return null;
+  // Cartao sem pergunta ou sem resposta nao e cartao. "So espaco" tambem nao.
+  if (isBlankCardText(front) || isBlankCardText(back)) return null;
+
+  return { ...base, ...fsrs, subjectId, front, back };
+}
+
+/**
+ * Uma resposta do historico.
+ *
+ * O registro e so de acrescentar, entao `deletedAt` e sempre null e
+ * `updatedAt` e sempre igual ao `createdAt`. Mesmo assim os dois campos passam
+ * pela mesma conferencia dos outros: o que chega de fora e so um texto, e nada
+ * garante que seja o que diz ser.
+ */
+export function asReviewLog(value: unknown): ReviewLog | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const cardId = asText(value.cardId);
+  const rating = asCardRating(value.rating);
+  const reviewedAt = asNumber(value.reviewedAt);
+  const state = asCardState(value.state);
+  const due = asNumber(value.due);
+  const stability = asNumber(value.stability);
+  const difficulty = asNumber(value.difficulty);
+  const elapsedDays = asNumber(value.elapsed_days);
+  const scheduledDays = asNumber(value.scheduled_days);
+
+  if (!base || cardId === null || cardId === '' || rating === null) return null;
+  if (reviewedAt === null || state === null || due === null) return null;
+  if (stability === null || difficulty === null) return null;
+  if (elapsedDays === null || scheduledDays === null) return null;
+
+  return {
+    ...base,
+    cardId,
+    rating,
+    reviewedAt,
+    state,
+    due,
+    stability,
+    difficulty,
+    elapsed_days: elapsedDays,
+    scheduled_days: scheduledDays,
   };
 }
 

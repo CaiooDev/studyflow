@@ -10,16 +10,20 @@
  * linha que chega da rede e tao pouco confiavel quanto arquivo escolhido a mao.
  */
 import type {
+  Card,
   Lesson,
   QuestionLog,
+  ReviewLog,
   ScheduledReview,
   StudySession,
   Subject,
   SyncableRecord,
 } from './types.ts';
 import {
+  asCard,
   asLesson,
   asQuestionLog,
+  asReviewLog,
   asScheduledReview,
   asSession,
   asSubject,
@@ -34,6 +38,8 @@ export const REMOTE_TABLE = {
   sessions: 'sessions',
   questionLogs: 'question_logs',
   scheduledReviews: 'scheduled_reviews',
+  cards: 'cards',
+  reviewLogs: 'review_logs',
 } as const;
 
 export type SyncTable = keyof typeof REMOTE_TABLE;
@@ -45,6 +51,8 @@ export const SYNC_TABLES: SyncTable[] = [
   'sessions',
   'questionLogs',
   'scheduledReviews',
+  'cards',
+  'reviewLogs',
 ];
 
 /**
@@ -132,6 +140,44 @@ export function scheduledReviewToRow(review: ScheduledReview, userId: string): R
   };
 }
 
+/**
+ * O cartao vai para o servidor com os campos do FSRS escritos do mesmo jeito
+ * que no aparelho: eles ja sao `snake_case`, que e a escrita do Postgres.
+ */
+export function cardToRow(card: Card, userId: string): RemoteRow {
+  return {
+    ...baseRow(card, userId),
+    subject_id: card.subjectId,
+    front: card.front,
+    back: card.back,
+    due: card.due,
+    stability: card.stability,
+    difficulty: card.difficulty,
+    elapsed_days: card.elapsed_days,
+    scheduled_days: card.scheduled_days,
+    learning_steps: card.learning_steps,
+    reps: card.reps,
+    lapses: card.lapses,
+    state: card.state,
+    last_review: card.last_review,
+  };
+}
+
+export function reviewLogToRow(log: ReviewLog, userId: string): RemoteRow {
+  return {
+    ...baseRow(log, userId),
+    card_id: log.cardId,
+    rating: log.rating,
+    reviewed_at: log.reviewedAt,
+    state: log.state,
+    due: log.due,
+    stability: log.stability,
+    difficulty: log.difficulty,
+    elapsed_days: log.elapsed_days,
+    scheduled_days: log.scheduled_days,
+  };
+}
+
 // --------------------------------------------------------- volta (receber)
 
 /** Campos que todo registro tem, com os nomes do aparelho. */
@@ -211,6 +257,44 @@ export function rowToScheduledReview(row: unknown): ScheduledReview | null {
     stability: row.stability,
     difficulty: row.difficulty,
     source: row.source ?? 'fsrs',
+  });
+}
+
+export function rowToCard(row: unknown): Card | null {
+  if (!isObject(row)) return null;
+
+  return asCard({
+    ...baseFields(row),
+    subjectId: row.subject_id ?? null,
+    front: row.front,
+    back: row.back,
+    due: row.due,
+    stability: row.stability,
+    difficulty: row.difficulty,
+    elapsed_days: row.elapsed_days,
+    scheduled_days: row.scheduled_days,
+    learning_steps: row.learning_steps ?? 0,
+    reps: row.reps,
+    lapses: row.lapses,
+    state: row.state,
+    last_review: row.last_review ?? null,
+  });
+}
+
+export function rowToReviewLog(row: unknown): ReviewLog | null {
+  if (!isObject(row)) return null;
+
+  return asReviewLog({
+    ...baseFields(row),
+    cardId: row.card_id,
+    rating: row.rating,
+    reviewedAt: row.reviewed_at,
+    state: row.state,
+    due: row.due,
+    stability: row.stability,
+    difficulty: row.difficulty,
+    elapsed_days: row.elapsed_days,
+    scheduled_days: row.scheduled_days,
   });
 }
 
