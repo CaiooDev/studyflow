@@ -43,6 +43,11 @@ export function useCardShortcuts(handlers: CardShortcuts): void {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key === ' ' || event.key === 'Enter') {
+        // Com um botao em foco, espaco e Enter ja sao o clique dele: o
+        // navegador cuida, e virar o cartao por cima seria uma acao a mais
+        // que ninguem pediu.
+        if (target?.tagName === 'BUTTON') return;
+
         event.preventDefault();
         current.onReveal();
         return;

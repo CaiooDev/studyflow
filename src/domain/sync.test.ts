@@ -285,6 +285,46 @@ describe('ida e volta dos cartoes', () => {
     expect(rowToCard(asServerRow(cardToRow(card, USER)))).toEqual(card);
   });
 
+  it('leva e traz a multipla escolha, com as alternativas em JSON', () => {
+    const card: Card = {
+      ...CARD,
+      kind: 'choice',
+      front: 'Onde vive a variável local?',
+      back: 'Na pilha',
+      choices: [
+        { id: 'a', text: 'Na pilha' },
+        { id: 'b', text: 'No heap' },
+      ],
+      correctChoiceId: 'a',
+      shuffleChoices: false,
+      explanation: 'Ela morre quando a função retorna.',
+    };
+
+    const row = cardToRow(card, USER);
+
+    expect(row).toMatchObject({ kind: 'choice', correct_choice_id: 'a', shuffle_choices: false });
+    expect(rowToCard(asServerRow(row))).toEqual(card);
+  });
+
+  it('leva e traz o cartao suspenso', () => {
+    const card: Card = { ...CARD, suspendedAt: 12345 };
+
+    expect(cardToRow(card, USER)).toMatchObject({ suspended_at: 12345 });
+    expect(rowToCard(asServerRow(cardToRow(card, USER)))).toEqual(card);
+  });
+
+  it('linha gravada por uma versao antiga, sem as colunas novas, e frente e verso', () => {
+    const row = cardToRow(CARD, USER) as Record<string, unknown>;
+    delete row.kind;
+    delete row.choices;
+    delete row.correct_choice_id;
+    delete row.shuffle_choices;
+    delete row.explanation;
+    delete row.suspended_at;
+
+    expect(rowToCard(asServerRow(row))).toEqual(CARD);
+  });
+
   it('entende a coluna `learning_steps` vazia como zero', () => {
     const row = { ...cardToRow(CARD, USER), learning_steps: null };
 

@@ -317,6 +317,80 @@ describe('parseBackup com cartoes', () => {
     return JSON.stringify({ app: 'studyflow', format: 1, exportedAt: 1, appVersion: '1', data });
   }
 
+  it('o cartao de multipla escolha volta inteiro do arquivo', () => {
+    const escolha = {
+      ...DADOS.cards[0],
+      id: 'c9',
+      kind: 'choice',
+      front: 'Onde vive a variável local?',
+      back: 'Na pilha',
+      choices: [
+        { id: 'a', text: 'Na pilha' },
+        { id: 'b', text: 'No heap' },
+      ],
+      correctChoiceId: 'a',
+      shuffleChoices: false,
+      explanation: 'Ela morre quando a função retorna.',
+    };
+
+    const result = parseBackup(file({ ...DADOS, cards: [escolha] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]).toEqual(escolha);
+  });
+
+  it('cartao de arquivo antigo, sem os campos novos, vira frente e verso', () => {
+    const antigo = { ...DADOS.cards[0] } as Record<string, unknown>;
+    delete antigo.kind;
+    delete antigo.choices;
+    delete antigo.correctChoiceId;
+    delete antigo.shuffleChoices;
+    delete antigo.explanation;
+    delete antigo.suspendedAt;
+
+    const result = parseBackup(file({ ...DADOS, cards: [antigo] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]).toMatchObject({
+      kind: 'basic',
+      choices: [],
+      correctChoiceId: null,
+      shuffleChoices: true,
+      explanation: '',
+      suspendedAt: null,
+    });
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('joga fora a escolha sem alternativas ou com a correta apontando para o nada', () => {
+    const base = { ...DADOS.cards[0], kind: 'choice' };
+
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        cards: [
+          { ...base, choices: [], correctChoiceId: 'a' },
+          { ...base, choices: [{ id: 'a', text: 'Uma só' }], correctChoiceId: 'a' },
+          {
+            ...base,
+            choices: [
+              { id: 'a', text: 'Um' },
+              { id: 'b', text: 'Dois' },
+            ],
+            correctChoiceId: 'z',
+          },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual([]);
+    expect(result.parsed.skipped).toBe(3);
+  });
+
   it('le o cartao e o historico de respostas', () => {
     const result = parseBackup(file(DADOS));
 

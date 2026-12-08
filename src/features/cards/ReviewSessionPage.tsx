@@ -286,7 +286,12 @@ export function ReviewSessionPage() {
 
     // So para a esquerda, e so quando o dedo andou mais de lado que para cima
     // ou para baixo: senao rolar a tela pularia cartao sem querer.
-    if (dx < -SWIPE_DISTANCE && Math.abs(dy) < SWIPE_SLOPE) skip();
+    if (dx > -SWIPE_DISTANCE || Math.abs(dy) >= SWIPE_SLOPE) return;
+
+    // Sem isto, o navegador ainda manda o clique no fim do arrasto - e o
+    // clique cairia no cartao seguinte, virando ele antes da hora.
+    if (event.cancelable) event.preventDefault();
+    skip();
   }
 
   const sheets = (
