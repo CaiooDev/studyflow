@@ -41,13 +41,7 @@ interface TimeFieldProps {
  * valor passa por estados que nao sao horario nenhum ("1", "", "0"). O zero a
  * esquerda e aplicado ao sair do campo, para nao atropelar quem digita.
  */
-export function TimeField({
-  label,
-  defaultValue = null,
-  onChange,
-  error,
-  hint,
-}: TimeFieldProps) {
+export function TimeField({ label, defaultValue = null, onChange, error, hint }: TimeFieldProps) {
   const id = useId();
 
   const [parts] = useState(() => splitValue(defaultValue));

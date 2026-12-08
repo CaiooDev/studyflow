@@ -43,9 +43,9 @@ export function PrivacyPage() {
         <>
           <Card title="O que vai para a nuvem">
             <p className={styles.text}>
-              Só depois de você entrar com e-mail e senha. Aí uma cópia das matérias, aulas, sessões,
-              questões e revisões fica num banco de dados no <strong>Supabase</strong>, ligada ao
-              seu usuário, para os seus aparelhos verem a mesma coisa.
+              Só depois de você entrar com e-mail e senha. Aí uma cópia das matérias, aulas,
+              sessões, questões e revisões fica num banco de dados no <strong>Supabase</strong>,
+              ligada ao seu usuário, para os seus aparelhos verem a mesma coisa.
             </p>
             <p className={styles.text}>
               Cada linha guardada carrega o seu identificador de usuário, e o banco tem regras de

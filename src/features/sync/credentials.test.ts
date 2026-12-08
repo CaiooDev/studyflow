@@ -64,6 +64,8 @@ describe('validatePasswordAgain', () => {
   });
 
   it('avisa quando as duas nao batem', () => {
-    expect(validatePasswordAgain('segredo123', 'segredo124')).toBe('As duas senhas não são iguais.');
+    expect(validatePasswordAgain('segredo123', 'segredo124')).toBe(
+      'As duas senhas não são iguais.',
+    );
   });
 });

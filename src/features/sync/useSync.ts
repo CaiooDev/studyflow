@@ -13,13 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSyncInfo } from '../../db/hooks.ts';
 import { getSyncState, prepareForUser, wipeLocalData } from '../../db/sync.ts';
-import {
-  deleteAccount,
-  signIn,
-  signOut as signOutRemote,
-  signUp,
-  SyncError,
-} from './client.ts';
+import { deleteAccount, signIn, signOut as signOutRemote, signUp, SyncError } from './client.ts';
 import { normalizeEmail } from './credentials.ts';
 import { isSyncConfigured } from './config.ts';
 import { countPending, syncNow } from './engine.ts';
