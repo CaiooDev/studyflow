@@ -329,6 +329,18 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 - 2026-12-08 — **Falta testar em aparelho real** (iPhone e Android): importar o TSV do glossário,
   revisar com 2 e com 4 botões e conferir a migração do Dexie 6 → 7 em cima dos dados já instalados.
 
+- 2026-12-08 — **O aviso de nova versão passou a procurar sozinho.** O navegador só verifica o
+  service worker quando a página é aberta do zero, e no iPhone o app instalado volta do segundo
+  plano com a mesma página de horas atrás — então o aviso "Nova versão disponível" quase nunca
+  aparecia, mesmo com o deploy no ar. Agora o `UpdatePrompt` chama `registration.update()` (pelo
+  `onRegisteredSW` do `useRegisterSW`) ao voltar a ficar visível e de hora em hora.
+  Decisões técnicas: trava de **1 minuto** entre duas verificações, senão trocar de app e voltar
+  bateria na rede a cada ida e volta; o `sw.js` é buscado com `cache: 'no-store'` antes do
+  `update()`, como recomenda a documentação do `vite-plugin-pwa`, para não tentar atualizar contra
+  um servidor fora do ar; nada disso é chamado offline nem com uma instalação já em andamento.
+  A decisão de verificar ou não é função pura em `app/updates.ts`, com testes (6). Em
+  desenvolvimento o `useRegisterSW` é um esqueleto que ignora as opções, então nada disso roda.
+
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
   _Confirm email_ desligado, `.env` e as variáveis no Cloudflare) — o `schema.sql` já inclui as
   tabelas `cards` e `review_logs`, e rodar o arquivo inteiro de novo é seguro. Com isso, testar o
