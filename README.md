@@ -8,8 +8,9 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 ## Estado
 
-**v1.0**, com três funcionalidades novas em cima dela: registro de questões resolvidas por sessão,
-revisões espaçadas pelo algoritmo FSRS e o plano do dia na aba Hoje.
+**v1.0**, com quatro funcionalidades novas em cima dela: registro de questões resolvidas por
+sessão, revisões espaçadas pelo algoritmo FSRS, o plano do dia na aba Hoje e os **cartões de
+memorização** (_flashcards_) no estilo do Anki, na aba Revisar.
 
 A **sincronização (Etapa 5)** já está escrita: login por e-mail e senha, envio e
 recebimento por marcador e _last-write-wins_ por registro. Falta ligar num projeto do Supabase —
@@ -23,6 +24,7 @@ o app continua 100% local e a tela de sincronização nem aparece.
 | 2     | Cronômetro de estudo                 | ✅     |
 | 3     | Hoje e estatísticas                  | ✅     |
 | 4     | Polimento → v1.0                     | ✅     |
+| 4.5   | Cartões de memorização (FSRS)        | ✅     |
 | 5     | Sincronização entre aparelhos → v2.0 | 🚧     |
 
 ## Rodando o projeto
@@ -54,6 +56,11 @@ não no `npm run dev`.
   chave para exigir o registro de acertos.
 - **Revisões espaçadas (FSRS)**: ao concluir uma aula ou uma sessão, o app oferece agendar as
   próximas revisões, com retenção alvo de 80% a 95% e prévia das datas.
+- **Cartões de memorização** na aba Revisar: frente e verso em texto simples (trecho entre crases
+  vira código), fila do dia com limite de cartões novos, toque para virar e dois ou quatro botões
+  de resposta, com o intervalo que cada um vai marcar escrito no botão. O agendamento é o FSRS, da
+  biblioteca [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs). Dá para importar e
+  exportar no formato de "Notas em texto simples" do Anki (TSV), sem duplicar na reimportação.
 - **Plano do dia** na aba Hoje: calendário em fita da semana e uma linha do tempo com as revisões
   do dia e as próximas aulas pendentes.
 - **Tema** claro, escuro ou seguindo o sistema.
@@ -76,6 +83,7 @@ não no `npm run dev`.
   `fetch` puro — sem pacote de cliente
 - [vite-plugin-pwa](https://vite-pwa-org.netlify.app) (Workbox) para o modo offline
 - CSS puro com variáveis (design tokens) + CSS Modules — sem Tailwind e sem biblioteca de componentes
+- [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) para o agendamento dos cartões
 - [Vitest](https://vitest.dev) para a lógica de domínio
 
 ## Estrutura
@@ -85,7 +93,7 @@ src/
   app/       App, rotas e layout (abas embaixo; barra lateral em telas largas)
   domain/    tipos e funções puras, com testes
   db/        IndexedDB (único lugar que fala com o banco)
-  features/  subjects, timer, stats, reviews, settings, sync
+  features/  subjects, cards, timer, stats, reviews, settings, sync
   ui/        componentes reutilizáveis
   styles/    tokens.css e global.css
 public/      ícones e manifest

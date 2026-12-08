@@ -32,10 +32,11 @@ export function PrivacyPage() {
 
       <Card title="O que fica no aparelho">
         <p className={styles.text}>
-          Matérias, aulas, sessões de estudo, questões resolvidas e revisões agendadas ficam no
-          armazenamento do próprio navegador (IndexedDB). O tema escolhido e as preferências ficam
-          no armazenamento local. Apagar o app ou os dados do site apaga tudo isso - por isso vale
-          exportar o backup em arquivo de vez em quando.
+          Matérias, aulas, sessões de estudo, questões resolvidas, revisões agendadas, cartões de
+          memorização e o histórico de respostas deles ficam no armazenamento do próprio navegador
+          (IndexedDB). O tema escolhido e as preferências ficam no armazenamento local. Apagar o app
+          ou os dados do site apaga tudo isso - por isso vale exportar o backup em arquivo de vez em
+          quando.
         </p>
       </Card>
 
@@ -44,8 +45,9 @@ export function PrivacyPage() {
           <Card title="O que vai para a nuvem">
             <p className={styles.text}>
               Só depois de você entrar com e-mail e senha. Aí uma cópia das matérias, aulas,
-              sessões, questões e revisões fica num banco de dados no <strong>Supabase</strong>,
-              ligada ao seu usuário, para os seus aparelhos verem a mesma coisa.
+              sessões, questões, revisões e cartões fica num banco de dados no{' '}
+              <strong>Supabase</strong>, ligada ao seu usuário, para os seus aparelhos verem a mesma
+              coisa.
             </p>
             <p className={styles.text}>
               Cada linha guardada carrega o seu identificador de usuário, e o banco tem regras de

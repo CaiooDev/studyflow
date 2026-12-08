@@ -35,6 +35,7 @@ O dono do projeto é o **Caio**, estudante de Ciência da Computação (UFRPE, 3
 | PWA                            | `vite-plugin-pwa` (Workbox), com aviso "Nova versão disponível — atualizar"                                                                                                                                                                                                              |
 | Estilo                         | **CSS puro** com variáveis (design tokens) + **CSS Modules**. Sem Tailwind, sem biblioteca de componentes.                                                                                                                                                                               |
 | Gráficos                       | SVG próprio na v1 (sem biblioteca de gráficos)                                                                                                                                                                                                                                           |
+| FSRS dos cartões               | **`ts-fsrs` 5.4.2** (exceção de dependência aprovada pelo Caio). Versão fixa: a 6.x exige Node 24, puxa dependência e é assíncrona. O FSRS escrito à mão em `domain/fsrs/` continua servindo as revisões de aula/sessão (`ScheduledReview`) — migrar mudaria as datas já agendadas.      |
 | Testes                         | Vitest para a lógica de domínio                                                                                                                                                                                                                                                          |
 | Hospedagem                     | **Cloudflare Workers com assets estáticos** (`wrangler.jsonc`, `not_found_handling: single-page-application`), conectado ao repositório do GitHub (`CaiooDev`)                                                                                                                           |
 | Sync + login (v2)              | **Supabase** (Postgres + Auth + RLS). Login por **e-mail e senha** (`/auth/v1/signup` e `grant_type=password`), sem depender de e-mail chegando: no plano gratuito não dá para editar o modelo de e-mail sem SMTP próprio, e magic link no iPhone abre no Safari, fora do app instalado. |
@@ -49,6 +50,7 @@ src/
   db/         schema Dexie, migrations, repositórios (único lugar que acessa o banco)
   features/
     subjects/ matérias e aulas
+    cards/    cartões de memorização (flashcards) e a sessão de revisão
     timer/    cronômetro, histórico de sessões e questões resolvidas
     reviews/  agendamento de revisões espaçadas (FSRS)
     stats/    painel "Hoje" e estatísticas
@@ -78,6 +80,8 @@ Entidades:
 - `StudySession` (sessão finalizada): `subjectId: string | null`, `segments: { start: number; end: number }[]`, `source: 'timer' | 'manual'`, `note?`
 - `ActiveTimer` (**só local, nunca sincroniza**; registro único): `subjectId`, `segments` já fechados, `currentStart: number | null`, `status: 'running' | 'paused'`
 - `QuestionLog` (questões resolvidas): `sessionId: string | null`, `subjectId: string | null`, `totalQuestions`, `correctQuestions: number | null`, `isCorrectRequired`
+- `Card` (cartão de memorização): `subjectId: string | null`, `front`, `back` + o estado FSRS completo, com os nomes do `ts-fsrs` em `snake_case` (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`)
+- `ReviewLog` (resposta dada a um cartão; **só de acrescentar**, nunca editado nem excluído): `cardId`, `rating: 1..4`, `reviewedAt` + o estado do cartão **antes** daquela resposta
 - `ScheduledReview` (revisão espaçada do FSRS): `subjectId`, `lessonId: string | null`, `title`, `scheduledFor`, `estimatedMinutes`, `status: 'pending' | 'completed' | 'skipped'`, `targetRetention`, `stability`, `difficulty`
 
 O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas não excluídas), nunca armazenado.
@@ -102,7 +106,7 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 
 ## Interface
 
-- 4 abas na barra inferior: **Hoje**, **Matérias**, **Cronômetro**, **Estatísticas**. Ajustes por ícone no topo da aba Hoje.
+- 5 abas na barra inferior: **Hoje**, **Matérias**, **Revisar**, **Cronômetro**, **Estatísticas**. Ajustes por ícone no topo da aba Hoje. Com 5 abas, o rótulo cai para 11 px em telas de até 420 px, para "Estatísticas" caber inteiro.
 - Mini-barra do cronômetro visível em todas as abas quando houver sessão ativa.
 - Aparência de app de produtividade, não de painel administrativo: espaçamento generoso, cartões, cores por matéria, hierarquia clara, pouca informação por tela.
 - Tema claro / escuro / seguir o sistema, via variáveis CSS.
@@ -119,6 +123,7 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 | 2   | **Cronômetro**: lógica em `domain/` com testes, iniciar/pausar/retomar/finalizar, matéria opcional, histórico, sessão manual, aviso de sessão esquecida                                                                                                                                                                | Bloquear a tela 10 min e voltar com o tempo certo                       |
 | 3   | **Hoje + Estatísticas**: hoje, semana, total, nº de sessões, gráfico dos últimos 7 dias, tempo por matéria                                                                                                                                                                                                             | Números batem com o histórico                                           |
 | 4   | **Polimento → v1.0**: tema claro/escuro, animações, estados vazios, boas-vindas, "Como instalar", exportar/importar JSON, aviso de nova versão, `storage.persist()`                                                                                                                                                    | Outra pessoa instala e usa sem explicação                               |
+| 4.5 | **Cartões de memorização (flashcards)**: aba Revisar, agendamento pelo `ts-fsrs`, fila diária com limite de novos, 2 ou 4 botões de resposta, import/export TSV do Anki                                                                                                                                                | Importar o glossário do Anki e revisar sem duplicar nada                |
 | 5   | **Sync → v2.0**: Supabase (tabelas + RLS por `user_id = auth.uid()`), login OTP, push/pull com cursor, _last-write-wins_ por registro, excluir conta, política de privacidade                                                                                                                                          | Criar no Android → aparece no iPhone, inclusive depois de ficar offline |
 | 6   | **Extras**: metas e sequência de dias, arquivar matéria, layout de tablet em duas colunas, Pomodoro, notificações                                                                                                                                                                                                      | Conforme uso real                                                       |
 
@@ -274,7 +279,58 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   um embaixo do outro no celular — dois horários lado a lado somam oito botões de 44 px e não cabem
   na largura da tela.
 
+- 2026-12-08 — **Etapa 4.5 concluída: cartões de memorização (_flashcards_) no estilo do Anki.**
+  Quinta aba **Revisar** entre Matérias e Cronômetro; Dexie na versão 7 (`cards`, `reviewLogs`);
+  agendamento pelo `ts-fsrs` 5.4.2 (única dependência nova, aprovada); fila do dia com limite de
+  cartões novos; sessão com 2 ou 4 botões; import/export TSV do Anki; cartões dentro da tela da
+  matéria; atalho na aba Hoje; preferências e TSV em Ajustes. Cartões e histórico entram no backup
+  JSON e **na sincronização** (duas tabelas novas no `supabase/schema.sql`). 421 testes (eram 289).
+- 2026-12-08 — **Decisões técnicas da Etapa 4.5.**
+  **Versão do `ts-fsrs`:** 5.4.2, não a 6.x — a 6 exige Node 24 (o build da nuvem roda no 22), puxa
+  uma dependência transitiva e torna o agendador assíncrono; a 5.4.2 não tem dependência nenhuma e o
+  formato de cartão dela é exatamente o que o app guarda. Custo no pacote: ~15 KB comprimidos
+  (479 KB → 534 KB sem compressão), e o aviso de "chunk acima de 500 KB" do Vite passou a aparecer.
+  **Dois FSRS no projeto:** o escrito à mão (`domain/fsrs/`) continua agendando as revisões de aula
+  e de sessão (`ScheduledReview`); migrá-las para o `ts-fsrs` mudaria as datas já agendadas. Fica
+  anotado como dívida.
+  **`enable_short_term: false`:** ligado, o cartão novo volta "em 1 minuto" e o vencimento passa a
+  ser um horário dentro do dia — o app todo é por dia de calendário. Com ele desligado o intervalo
+  mínimo é 1 dia, e rever no mesmo dia é papel da fila da sessão.
+  **`enable_fuzz: true`, com semente própria:** o Caio pediu para conferir se o embaralhamento é
+  determinístico. É: a semente do `ts-fsrs` alimenta um PRNG (Alea), nunca `Math.random()`. Então
+  ficou **ligado**, e com a semente trocada para o **id do cartão** (`StrategyMode.SEED`) — assim o
+  mesmo cartão no mesmo estado cai sempre na mesma data, e 90 cartões importados juntos não vencem
+  todos no mesmo dia.
+  **Nomes em `snake_case`:** os dez campos do FSRS mantêm os nomes da biblioteca, e o estado
+  atravessa o `ts-fsrs` sem renomear nada no caminho. O que é do StudyFlow (`subjectId`,
+  `createdAt`...) segue em `camelCase`. As datas, sim, viram epoch em milissegundos, como no resto
+  do app — a conversão `Date` ↔ número mora num arquivo só (`domain/cards/scheduler.ts`).
+  **`ReviewLog` só cresce, mas é `SyncableRecord`:** `updatedAt` nasce igual a `createdAt` e
+  `deletedAt` é sempre null. Os campos existem para o histórico viajar pelo backup e pela
+  sincronização sem nenhum caminho novo — e, como nada nunca muda, o _last-write-wins_ nunca é
+  acionado: juntar por `id` é exatamente não duplicar.
+  **"Cartões novos de hoje" sai do histórico**, não de um contador guardado: contador precisaria ser
+  zerado na virada do dia e em cada aparelho; o histórico responde igual nos dois celulares depois de
+  sincronizar.
+  **A fila da sessão é montada uma vez**, ao abrir a tela, e não por `useLiveQuery`: observando o
+  banco, responder um cartão mudaria a fila debaixo dos pés de quem está estudando. Quem manda dali
+  em diante é a máquina de estados pura de `domain/cards/session.ts` — inclusive o "Errei", que
+  devolve o cartão para o fim da fila de agora (a data que o FSRS marcou vale depois da sessão).
+  **A sessão fica fora do layout das abas:** um cartão por vez, sem barra embaixo nem mini-cronômetro
+  dividindo a atenção; o botão de fechar é o caminho de volta.
+  **Errar um cartão novo não conta `lapses`:** no FSRS, "esquecimento" é errar o que já se sabia.
+  Está testado, para ninguém "corrigir" isso depois.
+  **Deduplicação do TSV** é por frente normalizada (maiúsculas e espaços ignorados, acento **não**)
+  dentro da mesma matéria, e atualiza só o verso: o estado do FSRS fica intacto, que é o que permite
+  reimportar o glossário corrigido sem perder meses de revisão. Linha repetida no próprio arquivo
+  vale a última, como no Anki.
+  **`SubjectChips` saiu de `features/timer/` para `ui/`** (três telas usam) e nasceu o `ui/TextArea`
+  — frente e verso têm quebra de linha, e `<input>` não aceita nenhuma.
+- 2026-12-08 — **Falta testar em aparelho real** (iPhone e Android): importar o TSV do glossário,
+  revisar com 2 e com 4 botões e conferir a migração do Dexie 6 → 7 em cima dos dados já instalados.
+
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
-  _Confirm email_ desligado, `.env` e as variáveis no Cloudflare). Com isso, testar o caminho
-  completo (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí subir a
-  versão para `2.0.0`.
+  _Confirm email_ desligado, `.env` e as variáveis no Cloudflare) — o `schema.sql` já inclui as
+  tabelas `cards` e `review_logs`, e rodar o arquivo inteiro de novo é seguro. Com isso, testar o
+  caminho completo (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí
+  subir a versão para `2.0.0`.

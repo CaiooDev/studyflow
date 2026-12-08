@@ -15,10 +15,13 @@ No painel: **SQL Editor** → **New query** → cole o conteúdo de [`schema.sql
 **Run**.
 
 Pode rodar de novo quando quiser: o arquivo é feito para ser aplicado mais de uma vez sem
-estragar nada.
+estragar nada. **E é isso que você faz quando o app ganha uma tabela nova**: cole o arquivo
+inteiro outra vez e rode. O que já existe é deixado como está (`create table if not exists`,
+`add column if not exists`), e só o que falta é criado — nenhum dado é perdido.
 
-Depois confira em **Authentication → Policies** que as cinco tabelas aparecem com
-_RLS enabled_. Sem isso, qualquer pessoa com a chave pública leria os dados de todo mundo.
+Depois confira em **Authentication → Policies** que as **sete** tabelas aparecem com
+_RLS enabled_: `subjects`, `lessons`, `sessions`, `question_logs`, `scheduled_reviews`, `cards`
+e `review_logs`. Sem isso, qualquer pessoa com a chave pública leria os dados de todo mundo.
 
 ## 3. Ligar o login por e-mail e senha
 
@@ -73,3 +76,6 @@ e aí um novo deploy.
 - **Exclusão**: ninguém apaga de verdade. O registro viaja com `deleted_at` preenchido, e é
   assim que "excluí no Android" chega no iPhone.
 - **O cronômetro em andamento não sincroniza**: ele é o estado de um aparelho específico.
+- **O histórico de respostas dos cartões (`review_logs`) só cresce**: nada ali é editado nem
+  excluído, então juntar por `id` é exatamente não duplicar. Ele viaja por último, porque é a
+  tabela que mais cresce e nenhuma tela depende dela para funcionar.
