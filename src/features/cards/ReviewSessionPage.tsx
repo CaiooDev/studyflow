@@ -449,12 +449,19 @@ export function ReviewSessionPage() {
       <footer className={styles.answers}>
         {revealed ? (
           <div
-            className={`${styles.buttons} ${ratings.length > 2 ? styles.buttonsFour : ''}`}
+            className={`${styles.buttons} ${
+              ratings.length === 4
+                ? styles.buttonsFour
+                : ratings.length === 3
+                  ? styles.buttonsThree
+                  : ''
+            }`}
             role="group"
             aria-label="Como foi a resposta"
           >
             {ratings.map((rating) => {
               const item = forecast.find((entry) => entry.rating === rating);
+              const interval = item ? formatIntervalDays(item.intervalDays) : '';
               const isAgain = rating === 1;
 
               return (
@@ -470,14 +477,17 @@ export function ReviewSessionPage() {
                   </span>
                   <span className={styles.answerHint}>
                     {/* Nota 1 devolve o cartao para o fim da fila de agora;
-                        a data que o FSRS marcou vale depois desta sessao. */}
+                        a data que o FSRS marcou vale depois desta sessao.
+                        A legenda do modo de quatro ("Lembrei com esforço") so
+                        aparece no cartao comum: na multipla escolha os tres
+                        botoes dividem a largura e so cabe o intervalo. */}
                     {isAgain
                       ? 'volta nesta sessão'
-                      : settings.answerMode === 'four'
-                        ? `${ratingHint(rating)} · ${item ? formatIntervalDays(item.intervalDays) : ''}`
-                        : item
-                          ? formatIntervalDays(item.intervalDays)
-                          : ''}
+                      : !interval
+                        ? ''
+                        : settings.answerMode === 'four' && !isChoice
+                          ? `${ratingHint(rating)} · ${interval}`
+                          : interval}
                   </span>
                 </button>
               );

@@ -17,10 +17,10 @@ import type { BackupData } from '../backup.ts';
 import { mergeRecords } from '../records.ts';
 import { DAY_MS, startOfDay } from '../time.ts';
 import type { Card, CardRating, ReviewLog, Subject } from '../types.ts';
-import { basicCardFields } from './choice.ts';
+import { basicCardFields, isChoiceCorrect, presentChoices } from './choice.ts';
 import { buildReviewQueue, countIntroducedToday, queueCounts } from './queue.ts';
 import { gradeCard, newCardState } from './scheduler.ts';
-import { answerCard, isSessionDone, revealAnswer, startSession } from './session.ts';
+import { answerCard, currentCardId, isSessionDone, revealAnswer, startSession } from './session.ts';
 import { missingSubjectNames, parseTsv, planTsvImport, toTsv } from './tsv.ts';
 
 const NOW = new Date(2026, 11, 8, 9, 0).getTime();
@@ -59,7 +59,11 @@ function createCards(plan: ReturnType<typeof planTsvImport>, at: number, startAt
     subjectId: item.subjectId,
     front: item.front,
     back: item.back,
-    ...basicCardFields(),
+    kind: item.kind,
+    choices: item.choices,
+    correctChoiceId: item.correctChoiceId,
+    shuffleChoices: item.shuffleChoices,
+    explanation: item.explanation,
     ...newCardState(at),
     suspendedAt: null,
     createdAt: at + index,
@@ -447,5 +451,113 @@ describe('backup em JSON com cartoes', () => {
     // Amanha nao ha cartao novo (todos foram vistos) e nada vence ainda.
     expect(contas.fresh).toBe(0);
     expect(contas.total).toBe(contas.due);
+  });
+});
+
+/**
+ * O caminho de um cartao de multipla escolha, do arquivo ate a resposta.
+ *
+ * Aqui o que importa nao e o FSRS (ja testado acima), e sim a costura nova:
+ * o arquivo descreve alternativas, o cartao guarda a correta tambem no verso,
+ * a ordem na tela e sempre a mesma enquanto a revisao nao muda, e errar vale
+ * "de novo" sem a pessoa escolher nota nenhuma.
+ */
+describe('multipla escolha, do arquivo ate a resposta', () => {
+  const ARQUIVO = [
+    '#separator:tab',
+    '#html:true',
+    'Onde vive a variável local?\t*Na pilha|No heap|No segmento de dados\tProgramação\tEla morre quando a função retorna.',
+    'O que `free` devolve?\t*Nada|O ponteiro|O tamanho\tProgramação',
+    'Qual delas aloca memória?\t`malloc`|`sizeof`|*Todas as anteriores\tProgramação',
+  ].join('\n');
+
+  const subjects = createSubjects(['Programação']);
+  const rows = parseTsv(ARQUIVO).rows;
+  const plan = planTsvImport({ rows, cards: [], subjects });
+  const cards = createCards(plan, NOW);
+
+  it('o arquivo vira tres cartoes de multipla escolha', () => {
+    expect(cards).toHaveLength(3);
+    expect(cards.every((card) => card.kind === 'choice')).toBe(true);
+    expect(cards[0]?.choices.map((choice) => choice.text)).toEqual([
+      'Na pilha',
+      'No heap',
+      'No segmento de dados',
+    ]);
+  });
+
+  it('a correta tambem fica no verso, que e o que o resto do app le', () => {
+    expect(cards[0]?.back).toBe('Na pilha');
+    expect(cards[0]?.correctChoiceId).toBe('a');
+  });
+
+  it('a explicacao da quarta coluna chega no cartao', () => {
+    expect(cards[0]?.explanation).toBe('Ela morre quando a função retorna.');
+    expect(cards[1]?.explanation).toBe('');
+  });
+
+  it('"todas as anteriores" nao e embaralhada', () => {
+    expect(cards[2]?.shuffleChoices).toBe(false);
+    expect(presentChoices(cards[2] as Card, 'qualquer').map((c) => c.text)).toEqual([
+      '`malloc`',
+      '`sizeof`',
+      'Todas as anteriores',
+    ]);
+  });
+
+  it('a ordem na tela nao muda enquanto a revisao e a mesma', () => {
+    const card = cards[0] as Card;
+    const seed = `${card.id}:${card.reps}`;
+
+    expect(presentChoices(card, seed)).toEqual(presentChoices(card, seed));
+  });
+
+  it('errar a alternativa devolve o cartao para o fim da fila', () => {
+    const card = cards[0] as Card;
+    const errada = card.choices.find((choice) => choice.id !== card.correctChoiceId);
+
+    expect(isChoiceCorrect(card, errada?.id ?? null)).toBe(false);
+
+    // Errou: a sessao registra "de novo" sem perguntar nota nenhuma.
+    let session = startSession(cards.map((item) => item.id));
+    session = revealAnswer(session);
+    session = answerCard(session, 1);
+
+    expect(currentCardId(session)).toBe(cards[1]?.id);
+    expect(session.queue.at(-1)).toBe(card.id);
+    expect(session.reviewed).toBe(0);
+  });
+
+  it('acertar fecha o cartao com a nota de acerto', () => {
+    const card = cards[0] as Card;
+
+    expect(isChoiceCorrect(card, card.correctChoiceId)).toBe(true);
+
+    const depois = answer(card, 3, NOW).card;
+
+    expect(depois.state).toBe(2);
+    expect(depois.due).toBeGreaterThan(NOW);
+    // Corrigir a memoria do cartao nao mexe nas alternativas.
+    expect(depois.choices).toEqual(card.choices);
+  });
+
+  it('exportar e reimportar nao duplica nem perde alternativa', () => {
+    const nomes = new Map(subjects.map((subject) => [subject.id, subject.name]));
+    const texto = toTsv(cards, nomes);
+    const devolta = planTsvImport({ rows: parseTsv(texto).rows, cards, subjects });
+
+    expect(devolta.created).toEqual([]);
+    expect(devolta.updated).toEqual([]);
+    expect(devolta.unchanged).toBe(3);
+  });
+
+  it('o arquivo para o Anki achata a escolha, e isso e esperado', () => {
+    const nomes = new Map(subjects.map((subject) => [subject.id, subject.name]));
+    const texto = toTsv(cards, nomes, 'anki');
+    const lido = parseTsv(texto).rows;
+
+    expect(lido.every((row) => row.kind === 'basic')).toBe(true);
+    expect(lido[0]?.front).toContain('a) Na pilha');
+    expect(lido[0]?.back).toContain('Resposta: Na pilha');
   });
 });

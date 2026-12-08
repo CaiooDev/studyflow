@@ -115,6 +115,15 @@
   }
 }
 
+/*
+ * Tres notas: e o que sobra depois de acertar uma multipla escolha, onde
+ * "de novo" nao faz sentido. Ficam lado a lado - duas em cima e uma solta
+ * embaixo pareceria que falta alguma coisa.
+ */
+.buttonsThree {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .answer {
   display: flex;
   flex-direction: column;
