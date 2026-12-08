@@ -137,3 +137,49 @@ export function ratingLabel(rating: CardRating, mode: AnswerMode): string {
 export function formatCardRetention(retention: number): string {
   return `${Math.round(retention * 100)}%`;
 }
+
+/**
+ * A legenda curta embaixo de cada botao, no modo de quatro.
+ *
+ * Ela existe porque "Difícil" e "De novo" se confundem: os dois parecem dizer
+ * "foi ruim". A diferenca e que **"Difícil" e acerto** - a resposta veio, com
+ * esforco - e "De novo" e o cartao que a pessoa nao soube. Errar essa escolha
+ * estraga o agendamento nos dois sentidos.
+ */
+export function ratingHint(rating: CardRating): string {
+  switch (rating) {
+    case 1:
+      return 'Não lembrei';
+    case 2:
+      return 'Lembrei com esforço';
+    case 3:
+      return 'Lembrei';
+    case 4:
+      return 'Lembrei na hora';
+  }
+}
+
+export interface RatingHelp {
+  rating: CardRating;
+  label: string;
+  hint: string;
+  /** A frase que explica quando usar aquele botao. */
+  when: string;
+}
+
+/** O conteudo da ajuda dos quatro botoes, na ordem em que eles aparecem. */
+export function ratingHelp(): RatingHelp[] {
+  const when: Record<CardRating, string> = {
+    1: 'Não veio, ou veio errado. O cartão volta ainda nesta sessão e o intervalo recomeça curto.',
+    2: 'A resposta veio, mas custou. Conta como acerto: o cartão volta, só que mais cedo que o normal.',
+    3: 'Lembrou normalmente. É a resposta do dia a dia.',
+    4: 'Veio na hora, sem pensar. O próximo intervalo dá um salto maior.',
+  };
+
+  return ([1, 2, 3, 4] as CardRating[]).map((rating) => ({
+    rating,
+    label: ratingLabel(rating, 'four'),
+    hint: ratingHint(rating),
+    when: when[rating],
+  }));
+}

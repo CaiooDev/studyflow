@@ -5,6 +5,7 @@ import {
   dropCard,
   isSessionDone,
   revealAnswer,
+  skipCard,
   startSession,
 } from './session.ts';
 
@@ -134,5 +135,43 @@ describe('dropCard', () => {
 
     expect(dropCard(revealed, 'a').revealed).toBe(false);
     expect(dropCard(revealed, 'b').revealed).toBe(true);
+  });
+});
+
+describe('skipCard', () => {
+  it('manda o cartao para o fim da fila sem responder nada', () => {
+    const session = skipCard(startSession(['a', 'b', 'c']));
+
+    expect(session.queue).toEqual(['b', 'c', 'a']);
+    expect(session.reviewed).toBe(0);
+    expect(session.answers).toBe(0);
+    expect(session.lapsed).toEqual([]);
+    expect(session.skipped).toBe(1);
+  });
+
+  it('esconde o verso de novo', () => {
+    const session = skipCard(revealAnswer(startSession(['a', 'b'])));
+
+    expect(session.revealed).toBe(false);
+  });
+
+  it('pular nao marca o cartao como errado', () => {
+    // Pulado e depois acertado conta como lembrado: nao houve erro nenhum.
+    const session = answerCard(skipCard(startSession(['a', 'b'])), 3);
+
+    expect(session.recalled).toBe(1);
+  });
+
+  it('com um cartao so, pular devolve o mesmo cartao', () => {
+    const session = skipCard(startSession(['a']));
+
+    expect(currentCardId(session)).toBe('a');
+    expect(isSessionDone(session)).toBe(false);
+  });
+
+  it('fila vazia nao muda', () => {
+    const session = startSession([]);
+
+    expect(skipCard(session)).toBe(session);
   });
 });

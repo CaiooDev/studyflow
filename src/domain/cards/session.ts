@@ -24,6 +24,8 @@ export interface ReviewSession {
   answers: number;
   /** Ids que erraram alguma vez nesta sessao. */
   lapsed: string[];
+  /** Quantas vezes algum cartao foi pulado. */
+  skipped: number;
 }
 
 /** Comeca a sessao com a fila do dia. */
@@ -35,6 +37,7 @@ export function startSession(ids: readonly string[]): ReviewSession {
     recalled: 0,
     answers: 0,
     lapsed: [],
+    skipped: 0,
   };
 }
 
@@ -98,8 +101,33 @@ export function answerCard(session: ReviewSession, rating: CardRating): ReviewSe
 }
 
 /**
+ * Manda o cartao da vez para o fim da fila, sem nota nenhuma.
+ *
+ * Pular nao e responder: nada e gravado, o FSRS nao fica sabendo e o cartao
+ * volta ainda nesta sessao. E para o cartao que pegou a pessoa num mau
+ * momento - no meio do onibus, sem conseguir pensar - e nao para o que ela
+ * nao quer ver hoje; esse e o "adiar para amanha".
+ *
+ * Com um cartao so na fila, pular devolve o mesmo cartao: e o certo, porque a
+ * fila realmente nao tem outro.
+ */
+export function skipCard(session: ReviewSession): ReviewSession {
+  const id = currentCardId(session);
+  if (id === null) return session;
+
+  const [, ...rest] = session.queue;
+
+  return {
+    ...session,
+    queue: [...rest, id],
+    revealed: false,
+    skipped: session.skipped + 1,
+  };
+}
+
+/**
  * Tira um cartao da sessao sem resposta nenhuma - e o que acontece quando a
- * pessoa exclui o cartao no meio da revisao.
+ * pessoa exclui, adia ou suspende o cartao no meio da revisao.
  */
 export function dropCard(session: ReviewSession, id: string): ReviewSession {
   if (!session.queue.includes(id)) return session;
