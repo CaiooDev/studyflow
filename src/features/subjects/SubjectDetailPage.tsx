@@ -30,7 +30,7 @@ import {
   toggleLesson,
 } from '../../db/lessons.ts';
 import { hasPendingReviewForLesson, scheduleReviews } from '../../db/reviews.ts';
-import { createCard, deleteCard, restoreCard, updateCard } from '../../db/cards.ts';
+import { createCard, deleteCard, restoreCard, resumeCard, updateCard } from '../../db/cards.ts';
 import { computeProgress } from '../../domain/subjects.ts';
 import { MINUTE_MS } from '../../domain/time.ts';
 import { cardPreview } from '../../domain/cards/text.ts';
@@ -319,6 +319,7 @@ export function SubjectDetailPage() {
             void deleteCard(card.id);
             setDeletedCard({ id: card.id, front: card.front });
           }}
+          onResume={(card) => void resumeCard(card.id)}
         />
       ) : (
         <p className={styles.summaryHint}>
@@ -450,11 +451,7 @@ export function SubjectDetailPage() {
           title="Editar cartão"
           submitLabel="Salvar"
           subjects={[subject]}
-          initial={{
-            front: editingCard.front,
-            back: editingCard.back,
-            subjectId: editingCard.subjectId,
-          }}
+          initial={editingCard}
           onClose={() => setEditingCard(null)}
           onSubmit={async (values) => {
             await updateCard(editingCard.id, values);

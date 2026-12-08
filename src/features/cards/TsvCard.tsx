@@ -7,7 +7,7 @@ import { Snackbar } from '../../ui/Snackbar.tsx';
 import { exportCardsTsv, importCardsTsv, previewCardsTsv } from '../../db/cards.ts';
 import type { TsvPreview } from '../../db/cards.ts';
 import { cardsFileName, parseTsv } from '../../domain/cards/tsv.ts';
-import type { TsvRow } from '../../domain/cards/tsv.ts';
+import type { TsvFlavor, TsvRow } from '../../domain/cards/tsv.ts';
 import { downloadText } from '../settings/download.ts';
 import styles from './TsvCard.module.css';
 
@@ -37,13 +37,13 @@ export function TsvCard() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function handleExport() {
+  function handleExport(flavor: TsvFlavor) {
     setError(null);
 
     void (async () => {
       try {
-        const text = await exportCardsTsv();
-        downloadText(cardsFileName(Date.now()), text, TSV_TYPE);
+        const text = await exportCardsTsv(flavor);
+        downloadText(cardsFileName(Date.now(), flavor), text, TSV_TYPE);
       } catch {
         setError('Não foi possível gerar o arquivo.');
       }
@@ -115,14 +115,29 @@ export function TsvCard() {
         com uma terceira coluna opcional para o nome da matéria.
       </p>
 
+      <p className={styles.text}>
+        Para <strong>múltipla escolha</strong>, escreva as alternativas na coluna do verso,
+        separadas por <code className={styles.code}>|</code>, com um{' '}
+        <code className={styles.code}>*</code> na correta. A quarta coluna, opcional, é a
+        explicação:
+      </p>
+
+      <pre className={styles.sample}>
+        {'Quem aloca na pilha?	*O compilador|O programador	Programação	A pilha é do compilador.'}
+      </pre>
+
       <div className={styles.actions}>
-        <Button variant="secondary" onClick={handleExport}>
+        <Button variant="secondary" onClick={() => handleExport('studyflow')}>
           Exportar TSV
         </Button>
         <Button variant="secondary" onClick={() => fileInput.current?.click()}>
           Importar TSV
         </Button>
       </div>
+
+      <Button variant="ghost" onClick={() => handleExport('anki')}>
+        Exportar para o Anki
+      </Button>
 
       <input
         ref={fileInput}
@@ -136,6 +151,11 @@ export function TsvCard() {
       <p className={styles.hint}>
         Importar nunca duplica: cartão que já existe com a mesma frente na mesma matéria só tem o
         verso atualizado, e o histórico de revisões dele fica intacto.
+      </p>
+
+      <p className={styles.hint}>
+        O arquivo "para o Anki" achata cada múltipla escolha em frente e verso, porque o Anki não
+        tem esse tipo de cartão — ele serve para levar daqui, não para trazer de volta.
       </p>
 
       {error ? <p className={styles.error}>{error}</p> : null}

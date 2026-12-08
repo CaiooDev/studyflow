@@ -44,3 +44,16 @@
 .actions > * {
   flex: 1;
 }
+
+/* Uma linha de exemplo do arquivo, para copiar o formato sem errar. */
+.sample {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre;
+}

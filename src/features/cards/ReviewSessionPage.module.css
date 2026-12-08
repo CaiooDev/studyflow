@@ -239,3 +239,72 @@
     animation: none;
   }
 }
+
+/* Os botoes do canto superior direito: a ajuda e o menu do cartao. */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.beforeAnswer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chooseHint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* A explicacao, que so aparece depois da alternativa escolhida. */
+.explanation {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  animation: enter var(--duration-fast) var(--ease-out);
+}
+
+/*
+ * "Pular" fica abaixo dos botoes de nota e de proposito mais discreto: ele
+ * esta sempre a mao, mas nao disputa o toque com a resposta.
+ */
+.skip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  align-self: center;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  --icon-size: 18px;
+}
+
+.skip:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.skip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.skip svg {
+  width: 18px;
+  height: 18px;
+}

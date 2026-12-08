@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { PencilIcon, TrashIcon } from '../../ui/icons.tsx';
+import { PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons.tsx';
 import { cardPreview } from '../../domain/cards/text.ts';
 import { describeDue } from '../../domain/cards/scheduler.ts';
 import type { Card, Subject } from '../../domain/types.ts';
@@ -13,22 +13,30 @@ interface CardListProps {
   now: number;
   onEdit: (card: Card) => void;
   onDelete: (card: Card) => void;
+  /** Tira o cartao da suspensao. Sem isso, o botao nao aparece. */
+  onResume?: (card: Card) => void;
 }
 
-/** Lista de cartoes para gerenciar: ver, editar e excluir. */
-export function CardList({ cards, subjectsById, now, onEdit, onDelete }: CardListProps) {
+/** Lista de cartoes para gerenciar: ver, editar, reativar e excluir. */
+export function CardList({ cards, subjectsById, now, onEdit, onDelete, onResume }: CardListProps) {
   return (
     <ul className={styles.list}>
       {cards.map((card) => {
         const subject = card.subjectId ? subjectsById?.get(card.subjectId) : undefined;
+        const suspended = card.suspendedAt !== null;
 
         return (
-          <li key={card.id} className={styles.item}>
+          <li key={card.id} className={`${styles.item} ${suspended ? styles.suspended : ''}`}>
             <div className={styles.body}>
               <div className={styles.front}>
                 <CardText text={card.front} />
               </div>
-              <p className={styles.back}>{cardPreview(card.back, 90)}</p>
+              <p className={styles.back}>
+                {card.kind === 'choice' ? (
+                  <span className={styles.tag}>{card.choices.length} alternativas · </span>
+                ) : null}
+                {cardPreview(card.back, 90)}
+              </p>
               <p className={styles.meta}>
                 {subject ? (
                   <span className={styles.subject}>
@@ -45,6 +53,16 @@ export function CardList({ cards, subjectsById, now, onEdit, onDelete }: CardLis
             </div>
 
             <div className={styles.actions}>
+              {suspended && onResume ? (
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-label={`Reativar cartão ${cardPreview(card.front, 40)}`}
+                  onClick={() => onResume(card)}
+                >
+                  <PlayIcon />
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={styles.action}

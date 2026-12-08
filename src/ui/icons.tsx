@@ -221,3 +221,52 @@ export function PlayIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function HelpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.3" />
+      <path d="M12 17h.01" />
+    </Icon>
+  );
+}
+
+export function SkipIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 6.5 12 12l-7 5.5z" />
+      <path d="M13 6.5 20 12l-7 5.5z" />
+    </Icon>
+  );
+}
+
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 12h.01" />
+      <path d="M12 12h.01" />
+      <path d="M18 12h.01" />
+    </Icon>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+    </Icon>
+  );
+}
+
+export function SunriseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 18h16" />
+      <path d="M7.5 14.5a4.5 4.5 0 0 1 9 0" />
+      <path d="M12 3.5v3" />
+      <path d="M5.6 6.6 7 8" />
+      <path d="M18.4 6.6 17 8" />
+    </Icon>
+  );
+}

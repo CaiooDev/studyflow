@@ -16,6 +16,17 @@ export const ANSWER_MODE_KEY = 'studyflow.cards.answerMode';
 export const RETENTION_KEY = 'studyflow.cards.targetRetention';
 export const NEW_PER_DAY_KEY = 'studyflow.cards.newPerDay';
 
+/**
+ * Se a explicacao dos quatro botoes ja apareceu sozinha alguma vez.
+ *
+ * Ela e mostrada uma unica vez, na primeira sessao em que a pessoa usa o modo
+ * de quatro botoes - depois disso so pelo "?" da propria sessao. Fica no
+ * aparelho: e sobre o que **esta pessoa, aqui,** ja viu na tela, e nao sobre
+ * o estudo. Sincronizar isso faria a ajuda sumir num celular por causa do
+ * outro.
+ */
+export const HELP_SEEN_KEY = 'studyflow.cards.helpSeen';
+
 /** Avisa as outras telas abertas no mesmo app que a preferencia mudou. */
 const CHANGED_EVENT = 'studyflow:cardsettings';
 
@@ -38,6 +49,14 @@ export function saveCardSettings(patch: Partial<CardSettings>): CardSettings {
   window.dispatchEvent(new Event(CHANGED_EVENT));
 
   return next;
+}
+
+export function hasSeenRatingHelp(): boolean {
+  return readString(HELP_SEEN_KEY) === '1';
+}
+
+export function markRatingHelpSeen(): void {
+  writeString(HELP_SEEN_KEY, '1');
 }
 
 export interface CardSettingsState extends CardSettings {

@@ -9,7 +9,7 @@ import { Snackbar } from '../../ui/Snackbar.tsx';
 import { CardsIcon, PlusIcon } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
 import { useCardQueue, useCardsWithSubject, useSubjectsWithProgress } from '../../db/hooks.ts';
-import { createCard, deleteCard, restoreCard, updateCard } from '../../db/cards.ts';
+import { createCard, deleteCard, restoreCard, resumeCard, updateCard } from '../../db/cards.ts';
 import { cardPreview } from '../../domain/cards/text.ts';
 import { MINUTE_MS, startOfDay } from '../../domain/time.ts';
 import type { Card as CardRecord } from '../../domain/types.ts';
@@ -69,7 +69,7 @@ export function CardsPage() {
       title="Editar cartão"
       submitLabel="Salvar"
       subjects={subjects}
-      initial={{ front: editing.front, back: editing.back, subjectId: editing.subjectId }}
+      initial={editing}
       onClose={() => setEditing(null)}
       onSubmit={async (values) => {
         await updateCard(editing.id, values);
@@ -159,6 +159,7 @@ export function CardsPage() {
           now={now}
           onEdit={setEditing}
           onDelete={handleDelete}
+          onResume={(card) => void resumeCard(card.id)}
         />
 
         {cards.length > LIST_LIMIT ? (

@@ -26,7 +26,7 @@ import {
   queueCounts,
   toTsv,
 } from '../domain/cards/index.ts';
-import type { QueueCounts, TsvImportPlan, TsvRow } from '../domain/cards/index.ts';
+import type { QueueCounts, TsvFlavor, TsvImportPlan, TsvRow } from '../domain/cards/index.ts';
 import { DEFAULT_CARD_RETENTION, DEFAULT_NEW_PER_DAY } from '../domain/cards/settings.ts';
 import { nextOrder, suggestColor, normalizeName } from '../domain/subjects.ts';
 import { startOfDay } from '../domain/time.ts';
@@ -258,11 +258,11 @@ export async function buildQueue(options: { now: number; newPerDay?: number }): 
 // ------------------------------------------------------------------- TSV
 
 /** O arquivo TSV com todos os cartoes ativos. */
-export async function exportCardsTsv(): Promise<string> {
+export async function exportCardsTsv(flavor: TsvFlavor = 'studyflow'): Promise<string> {
   const [cards, subjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
   const names = new Map(subjects.map((subject) => [subject.id, subject.name]));
 
-  return toTsv(cards, names);
+  return toTsv(cards, names, flavor);
 }
 
 export interface TsvPreview {

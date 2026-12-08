@@ -219,7 +219,12 @@ export function formatIntervalDays(days: number): string {
  * Quando o cartao volta, em texto curto para a lista: "Novo", "Vencido",
  * "Volta amanhã", "Volta em 12 dias".
  */
-export function describeDue(card: Pick<FsrsState, 'state' | 'due'>, now: number): string {
+export function describeDue(
+  card: Pick<FsrsState, 'state' | 'due'> & { suspendedAt?: number | null },
+  now: number,
+): string {
+  // Suspenso vence coisa nenhuma: ele esta fora da fila ate ser reativado.
+  if (card.suspendedAt != null) return 'Suspenso';
   if (card.state === CARD_NEW) return 'Novo';
 
   const days = daysBetween(now, card.due);

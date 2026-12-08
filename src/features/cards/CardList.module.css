@@ -95,3 +95,16 @@
   background-color: var(--danger-soft);
   color: var(--danger);
 }
+
+/*
+ * Cartao suspenso continua na lista, so que apagado: ele nao esta excluido,
+ * esta esperando. O botao de reativar aparece so nele.
+ */
+.suspended .front,
+.suspended .back {
+  opacity: 0.6;
+}
+
+.tag {
+  color: var(--text-muted);
+}
