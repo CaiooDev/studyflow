@@ -9,6 +9,7 @@ import { collectOutgoing, countRecords, getSyncState } from './sync.ts';
 import type { SyncState } from '../domain/types.ts';
 import type {
   ActiveTimer,
+  Card,
   Lesson,
   QuestionLog,
   ScheduledReview,
@@ -19,6 +20,7 @@ import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import { sortByNewest } from './sessions.ts';
 import { shiftDay } from '../domain/time.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
+import { buildQueue, type CardQueue } from './cards.ts';
 
 export interface SubjectWithProgress {
   subject: Subject;
@@ -166,6 +168,63 @@ export function usePlanData(weekStart: number, todayStart: number): PlanData | u
   }, [weekStart, todayStart]);
 }
 
+
+// ------------------------------------------------------------------ cartoes
+
+/**
+ * A fila de cartoes do dia e a conta dela.
+ *
+ * `dayStart` e a meia-noite de hoje, e nao o instante: tudo que a fila
+ * pergunta ("vence antes do fim do dia?", "quantos novos entraram hoje?") e
+ * por dia de calendario, entao passar o relogio aqui refaria a consulta a cada
+ * minuto sem mudar uma virgula do resultado.
+ */
+export function useCardQueue(newPerDay: number, dayStart: number): CardQueue | undefined {
+  return useLiveQuery(
+    () => buildQueue({ now: dayStart, newPerDay }),
+    [newPerDay, dayStart],
+  );
+}
+
+export interface CardWithSubject {
+  card: Card;
+  /** null quando o cartao nao tem materia, ou a materia foi excluida. */
+  subject: Subject | null;
+}
+
+/** Cartoes ativos, do mais novo para o mais antigo, com a materia de cada um. */
+export function useCardsWithSubject(): CardWithSubject[] | undefined {
+  return useLiveQuery(async () => {
+    const [allCards, allSubjects] = await Promise.all([
+      db.cards.toArray(),
+      db.subjects.toArray(),
+    ]);
+
+    const subjectsById = new Map(allSubjects.map((subject) => [subject.id, subject]));
+
+    return allCards
+      .filter((card) => card.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((card) => {
+        const subject = card.subjectId ? subjectsById.get(card.subjectId) : undefined;
+        return { card, subject: subject && subject.deletedAt === null ? subject : null };
+      });
+  }, []);
+}
+
+/** Cartoes ativos de uma materia, do mais novo para o mais antigo. */
+export function useSubjectCards(subjectId: string | undefined): Card[] | undefined {
+  return useLiveQuery(async () => {
+    if (!subjectId) return [];
+
+    const cards = await db.cards.where('subjectId').equals(subjectId).toArray();
+
+    return cards
+      .filter((card) => card.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [subjectId]);
+}
+
 export interface SyncInfo {
   state: SyncState;
   /** Quantos registros ainda nao subiram. */
@@ -189,15 +248,17 @@ export interface DataCounts {
   subjects: number;
   lessons: number;
   sessions: number;
+  cards: number;
 }
 
 /** Quanto existe guardado no aparelho, sem contar os excluidos. */
 export function useDataCounts(): DataCounts | undefined {
   return useLiveQuery(async () => {
-    const [subjects, lessons, sessions] = await Promise.all([
+    const [subjects, lessons, sessions, cards] = await Promise.all([
       db.subjects.toArray(),
       db.lessons.toArray(),
       db.sessions.toArray(),
+      db.cards.toArray(),
     ]);
 
     const active = (records: readonly { deletedAt: number | null }[]) =>
@@ -207,6 +268,7 @@ export function useDataCounts(): DataCounts | undefined {
       subjects: active(subjects),
       lessons: active(lessons),
       sessions: active(sessions),
+      cards: active(cards),
     };
   }, []);
 }

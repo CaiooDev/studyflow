@@ -1,8 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
   ActiveTimer,
+  Card,
   Lesson,
   QuestionLog,
+  ReviewLog,
   ScheduledReview,
   StudySession,
   Subject,
@@ -23,6 +25,8 @@ export class StudyFlowDatabase extends Dexie {
   sessions!: EntityTable<StudySession, 'id'>;
   questionLogs!: EntityTable<QuestionLog, 'id'>;
   scheduledReviews!: EntityTable<ScheduledReview, 'id'>;
+  cards!: EntityTable<Card, 'id'>;
+  reviewLogs!: EntityTable<ReviewLog, 'id'>;
   /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
   activeTimer!: EntityTable<ActiveTimer, 'id'>;
   /** Tabela de um registro so: os marcadores da sincronizacao deste aparelho. */
@@ -101,6 +105,20 @@ export class StudyFlowDatabase extends Dexie {
             review.source ??= 'fsrs';
           }),
       );
+
+    /*
+     * Versao 7 (Etapa 4.5): cartoes de memorizacao e o historico de respostas.
+     *
+     * Duas tabelas novas, nenhum registro antigo mexido - por isso nao ha
+     * `upgrade` aqui. O indice composto [state+due] e o que a fila do dia usa:
+     * o que esta vencido e o que ainda e novo saem em duas buscas por faixa,
+     * sem varrer a tabela. O historico indexa `reviewedAt` para a conta de
+     * "quantos cartoes novos ja entraram hoje".
+     */
+    this.version(7).stores({
+      cards: 'id, subjectId, due, state, updatedAt, [state+due]',
+      reviewLogs: 'id, cardId, reviewedAt, updatedAt',
+    });
   }
 }
 
