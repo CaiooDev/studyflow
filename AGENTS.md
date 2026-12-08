@@ -80,7 +80,7 @@ Entidades:
 - `StudySession` (sessão finalizada): `subjectId: string | null`, `segments: { start: number; end: number }[]`, `source: 'timer' | 'manual'`, `note?`
 - `ActiveTimer` (**só local, nunca sincroniza**; registro único): `subjectId`, `segments` já fechados, `currentStart: number | null`, `status: 'running' | 'paused'`
 - `QuestionLog` (questões resolvidas): `sessionId: string | null`, `subjectId: string | null`, `totalQuestions`, `correctQuestions: number | null`, `isCorrectRequired`
-- `Card` (cartão de memorização): `subjectId: string | null`, `front`, `back` + o estado FSRS completo, com os nomes do `ts-fsrs` em `snake_case` (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`)
+- `Card` (cartão de memorização): `subjectId: string | null`, `front`, `back`, `kind: 'basic' | 'choice'`, `choices: { id, text }[]`, `correctChoiceId`, `shuffleChoices`, `explanation`, `suspendedAt: number | null` + o estado FSRS completo, com os nomes do `ts-fsrs` em `snake_case` (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`). **No cartão de múltipla escolha o `back` continua existindo**: ele guarda o texto da alternativa correta, e é isso que deixa a lista, a prévia, a exportação e a deduplicação da importação funcionarem sem caso especial.
 - `ReviewLog` (resposta dada a um cartão; **só de acrescentar**, nunca editado nem excluído): `cardId`, `rating: 1..4`, `reviewedAt` + o estado do cartão **antes** daquela resposta
 - `ScheduledReview` (revisão espaçada do FSRS): `subjectId`, `lessonId: string | null`, `title`, `scheduledFor`, `estimatedMinutes`, `status: 'pending' | 'completed' | 'skipped'`, `targetRetention`, `stability`, `difficulty`
 
@@ -340,6 +340,54 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   um servidor fora do ar; nada disso é chamado offline nem com uma instalação já em andamento.
   A decisão de verificar ou não é função pura em `app/updates.ts`, com testes (6). Em
   desenvolvimento o `useRegisterSW` é um esqueleto que ignora as opções, então nada disso roda.
+
+- 2026-12-08 — **Cartões: entender os botões, pular e múltipla escolha** (pedido do Caio, em cima
+  da Etapa 4.5).
+  1. **Os quatro botões explicados.** Cada um ganhou uma legenda curta ("Difícil · Lembrei com
+     esforço") e um "?" na sessão abre a explicação inteira. Ela aparece sozinha **uma vez**, na
+     primeira sessão com quatro botões. A confusão que isso desfaz é uma só: "Difícil" é acerto,
+     e quem não lembrou tem que responder "De novo".
+  2. **Sair de um cartão sem errá-lo.** "Pular" manda para o fim da fila de agora, sem nota e sem
+     gravar nada; arrastar para a esquerda faz o mesmo. O menu "⋯" tem "Adiar para amanhã" (empurra
+     só o vencimento), "Suspender" (sai das revisões até ser reativado na lista) e "Editar". No
+     computador: espaço vira, 1 a 4 respondem, S pula, E edita.
+  3. **Cartão de múltipla escolha.** 2 a 6 alternativas, uma correta, explicação opcional e a
+     chave de embaralhar. Errar registra "De novo" sozinho; acertar oferece as notas de acerto.
+     Dexie na versão 8, seis colunas novas em `public.cards`, 499 testes (eram 490).
+- 2026-12-08 — **Decisões técnicas desses três pedidos.**
+  **O `back` do cartão de múltipla escolha** guarda a alternativa correta. Sem isso, cada tela que
+  mostra um cartão precisaria perguntar "e se for escolha?" — a lista, a prévia, a busca, o TSV e a
+  deduplicação da importação. Com isso, nenhuma precisa.
+  **Formato do TSV para múltipla escolha:** as alternativas vão na coluna do verso, separadas por
+  `|`, com `*` na correta, e a quarta coluna é a explicação. Era preciso um formato que coubesse na
+  tabela de três colunas que já existia e que desse para pedir a um gerador de texto numa frase.
+  Uma linha só é lida como escolha quando tem `|` **e** a marca: sem ela, `|` continua sendo um
+  caractere comum do verso, como sempre foi. Alternativa que começa com asterisco de verdade é
+  escrita `\*`.
+  **Duas exportações.** A normal guarda a múltipla escolha como ela é e volta inteira numa
+  reimportação; a "para o Anki" achata pergunta e alternativas na frente e resposta mais explicação
+  no verso, porque o Anki não tem esse tipo de nota. Achatado não volta a ser escolha — por isso
+  são dois botões, e não um só com uma pegadinha.
+  **Embaralhar é determinístico**, com semente feita do id do cartão mais o número de revisões:
+  muda de uma revisão para a outra (senão a pessoa decora "é a terceira") e não muda enquanto a
+  mesma revisão está na tela. `Math.random` faria as alternativas pularem de lugar a cada
+  redesenho, que é como se erra o toque.
+  **"Todas as anteriores" prende a ordem.** Na tela existe a chave; no arquivo não há onde marcar,
+  então a alternativa que fala das outras denuncia a si mesma.
+  **Gesto só pula, nunca avalia.** Nota errada no FSRS custa semanas de agendamento, e arrastar é
+  justamente o gesto que se faz sem olhar.
+  **Adiar não mexe no FSRS** (só empurra o vencimento para amanhã) e **não grava histórico**:
+  inventar uma resposta ali estragaria a conta de cartões novos do dia.
+  **Suspender não é excluir.** O cartão continua na lista e nos totais da matéria, com o histórico
+  inteiro; ele só não é sorteado. `suspendedAt` fica fora dos índices, como `deletedAt`.
+  **A ajuda que aparece sozinha** é decidida na montagem da tela, não num efeito: assim ela já
+  nasce aberta em vez de piscar um instante depois. O "já vi" fica no `localStorage` — é sobre o
+  que esta pessoa, neste aparelho, já leu.
+  **Os atalhos de teclado viraram um hook** (`useCardShortcuts`): o ouvinte é montado uma vez e lê
+  as ações de uma referência atualizada a cada desenho, senão a tecla apertada bem na troca de
+  cartão se perderia.
+  **A prévia dos intervalos usa o relógio de minuto em minuto** (`useNow`), e não `Date.now()` na
+  hora de desenhar: um "3 dias" não pode virar "4 dias" enquanto a pessoa olha para o botão.
 
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
   _Confirm email_ desligado, `.env` e as variáveis no Cloudflare) — o `schema.sql` já inclui as

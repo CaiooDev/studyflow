@@ -15,8 +15,9 @@ No painel: **SQL Editor** → **New query** → cole o conteúdo de [`schema.sql
 **Run**.
 
 Pode rodar de novo quando quiser: o arquivo é feito para ser aplicado mais de uma vez sem
-estragar nada. **E é isso que você faz quando o app ganha uma tabela nova**: cole o arquivo
-inteiro outra vez e rode. O que já existe é deixado como está (`create table if not exists`,
+estragar nada. **E é isso que você faz quando o app ganha uma tabela ou uma coluna nova**: cole o
+arquivo inteiro outra vez e rode. (Foi o que aconteceu quando os cartões ganharam a múltipla
+escolha: a tabela `cards` recebeu seis colunas.) O que já existe é deixado como está (`create table if not exists`,
 `add column if not exists`), e só o que falta é criado — nenhum dado é perdido.
 
 Depois confira em **Authentication → Policies** que as **sete** tabelas aparecem com
