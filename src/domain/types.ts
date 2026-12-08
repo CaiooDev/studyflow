@@ -127,6 +127,95 @@ export interface ScheduledReview extends SyncableRecord {
   source: ReviewSource;
 }
 
+/**
+ * Em que fase do aprendizado o cartao esta. Os numeros sao os mesmos do
+ * `ts-fsrs` de proposito: assim o estado atravessa a biblioteca sem traducao.
+ */
+export type CardState = 0 | 1 | 2 | 3;
+
+export const CARD_NEW: CardState = 0;
+export const CARD_LEARNING: CardState = 1;
+export const CARD_REVIEW: CardState = 2;
+export const CARD_RELEARNING: CardState = 3;
+
+/** Nota de uma resposta: 1 errei, 2 dificil, 3 bom, 4 facil. */
+export type CardRating = 1 | 2 | 3 | 4;
+
+/**
+ * Estado FSRS de um cartao - o que o agendador precisa saber para marcar a
+ * proxima revisao.
+ *
+ * Os nomes em `snake_case` sao os do `ts-fsrs`, e nao um descuido: este objeto
+ * entra e sai da biblioteca como esta, sem campo renomeado no caminho. Traduzir
+ * dez nomes de um estado que ninguem confere a olho seria um bug esperando
+ * acontecer. As datas, sim, mudam: aqui elas sao epoch em milissegundos, como
+ * em todo o resto do app, e a conversao para `Date` fica num lugar so
+ * (`domain/cards/scheduler.ts`).
+ */
+export interface FsrsState {
+  /** Quando o cartao volta a aparecer. Cartao novo vence na hora. */
+  due: number;
+  /** Em dias: quanto a memoria aguenta. 0 em cartao que nunca foi revisado. */
+  stability: number;
+  /** De 1 (facil) a 10 (dificil). 0 em cartao que nunca foi revisado. */
+  difficulty: number;
+  /** Dias entre as duas ultimas revisoes. */
+  elapsed_days: number;
+  /** Intervalo que a ultima revisao marcou, em dias. */
+  scheduled_days: number;
+  /** Em qual passo de aprendizado o cartao esta. */
+  learning_steps: number;
+  /** Quantas vezes o cartao foi respondido. */
+  reps: number;
+  /** Quantas vezes foi esquecido ("Errei" num cartao que ja estava em revisao). */
+  lapses: number;
+  state: CardState;
+  /** Quando foi respondido pela ultima vez. null = nunca. */
+  last_review: number | null;
+}
+
+/**
+ * Cartao de memorizacao (_flashcard_). Vai para a nuvem na v2.
+ *
+ * Frente e verso sao texto simples. Trecho entre crases vira codigo na tela, e
+ * a quebra de linha e respeitada - nada de HTML, que viria de um arquivo de
+ * fora e teria de ser limpo antes de aparecer.
+ */
+export interface Card extends SyncableRecord, FsrsState {
+  /** null = cartao sem materia. */
+  subjectId: string | null;
+  front: string;
+  back: string;
+}
+
+/**
+ * Uma resposta dada a um cartao. Vai para a nuvem na v2.
+ *
+ * O registro e **so de acrescentar**: nasce quando a pessoa responde e nunca
+ * mais e editado nem excluido. Por isso `updatedAt` e sempre igual a
+ * `createdAt` e `deletedAt` e sempre null - os campos ficam porque e o que
+ * permite a este registro usar o mesmo backup e a mesma sincronizacao de todos
+ * os outros, sem um caminho novo so para ele. Como nada nunca muda, a regra de
+ * "ganha o mais novo" nunca e acionada: juntar por `id` e exatamente nao
+ * duplicar.
+ *
+ * Os campos de estado sao o estado do cartao **antes** desta resposta, o que
+ * torna possivel refazer a conta do zero (ou treinar pesos proprios, um dia).
+ */
+export interface ReviewLog extends SyncableRecord {
+  cardId: string;
+  rating: CardRating;
+  /** Quando a resposta foi dada. */
+  reviewedAt: number;
+  /** Estado do cartao antes desta resposta. */
+  state: CardState;
+  due: number;
+  stability: number;
+  difficulty: number;
+  elapsed_days: number;
+  scheduled_days: number;
+}
+
 /** Id fixo do cronometro em andamento: so existe um por aparelho. */
 export const ACTIVE_TIMER_ID = 'active';
 
