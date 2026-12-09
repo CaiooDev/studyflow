@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../../ui/Button.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
@@ -13,6 +13,7 @@ import {
   HelpIcon,
   MoreIcon,
   SkipIcon,
+  SpeakerIcon,
 } from '../../ui/icons.tsx';
 import {
   answerCard as saveAnswer,
@@ -21,7 +22,7 @@ import {
   suspendCard,
   updateCard,
 } from '../../db/cards.ts';
-import { useSubjectsWithProgress } from '../../db/hooks.ts';
+import { useDecks } from '../../db/hooks.ts';
 import {
   answerCard as answerInSession,
   currentCardId,
@@ -50,6 +51,7 @@ import {
   useCardSettings,
 } from './settings.ts';
 import { useCardShortcuts } from './useCardShortcuts.ts';
+import { canSpeak, primeVoices, speak, stopSpeaking } from './speech.ts';
 import styles from './ReviewSessionPage.module.css';
 
 /** Quantas colunas os botoes de nota ocupam. */
@@ -92,7 +94,9 @@ export function ReviewSessionPage() {
    * redesenho da tela, e por isso o instante nao e lido na hora de desenhar.
    */
   const now = useNow(true, MINUTE_MS);
-  const subjectsWithProgress = useSubjectsWithProgress();
+  const decks = useDecks();
+  /** Qual baralho revisar. Sem o parametro na rota, sao todos. */
+  const { deckId } = useParams<{ deckId: string }>();
 
   /** Os cartoes da sessao, atualizados a cada resposta. */
   const [cards, setCards] = useState<Map<string, Card> | null>(null);
@@ -124,7 +128,9 @@ export function ReviewSessionPage() {
     void (async () => {
       // O limite diario e lido aqui, e nao observado: a fila desta sessao e a
       // que existia quando ela comecou.
-      const queue = await buildQueue({ now: Date.now(), newPerDay: loadCardSettings().newPerDay });
+      const queue = await buildQueue(
+        deckId === undefined ? { now: Date.now() } : { now: Date.now(), deckIds: [deckId] },
+      );
       if (cancelled) return;
 
       setCards(new Map(queue.cards.map((card) => [card.id, card])));
@@ -134,11 +140,45 @@ export function ReviewSessionPage() {
     return () => {
       cancelled = true;
     };
+  }, [deckId]);
+
+  /*
+   * As vozes sao pedidas na montagem e a fala e cortada ao sair: sem o
+   * `cancel`, fechar a sessao no meio de uma frase deixa o aparelho falando
+   * sozinho em outra tela.
+   */
+  useEffect(() => {
+    primeVoices();
+    return stopSpeaking;
   }, []);
 
   const id = session === null ? null : currentCardId(session);
   const card = id === null ? undefined : cards?.get(id);
-  const subjects = (subjectsWithProgress ?? []).map((item) => item.subject);
+  const deck = card === undefined ? undefined : decks?.find((item) => item.id === card.deckId);
+  /**
+   * O botao de ouvir so existe quando o baralho tem idioma **e** o navegador
+   * sabe falar. `voices` nao e usado para nada a nao ser redesenhar quando a
+   * lista de vozes chega: no iPhone ela vem vazia e so aparece depois.
+   */
+  const language = deck?.language ?? null;
+  const speaking = language !== null && canSpeak();
+
+  /** O botao de ouvir, ou nada quando o baralho nao tem idioma. */
+  function listen(text: string) {
+    if (!speaking || language === null) return null;
+
+    return (
+      <button
+        type="button"
+        className={styles.listen}
+        aria-label="Ouvir em voz alta"
+        onClick={() => speak(text, language)}
+      >
+        <SpeakerIcon />
+        Ouvir
+      </button>
+    );
+  }
 
   const revealed = session?.revealed ?? false;
   const isChoice = card?.kind === 'choice' && card.choices.length > 0;
@@ -313,7 +353,7 @@ export function ReviewSessionPage() {
         <CardFormSheet
           title="Editar cartão"
           submitLabel="Salvar"
-          subjects={subjects}
+          decks={decks ?? []}
           initial={editing}
           onClose={() => setEditing(null)}
           onSubmit={async (values) => {
@@ -430,6 +470,7 @@ export function ReviewSessionPage() {
             <div className={styles.front}>
               <CardText text={card.front} size="big" />
             </div>
+            {listen(card.front)}
             <ChoiceOptions card={card} chosen={chosen} onChoose={choose} />
             {chosen !== null && card.explanation !== '' ? (
               <p className={styles.explanation}>
@@ -442,21 +483,31 @@ export function ReviewSessionPage() {
             <div className={styles.front}>
               <CardText text={card.front} size="big" />
             </div>
+            {listen(card.front)}
             <hr className={styles.divider} />
             <div className={styles.back}>
               <CardText text={card.back} size="big" />
             </div>
+            {listen(card.back)}
           </div>
         ) : (
-          <button type="button" className={`${styles.card} ${styles.tappable}`} onClick={reveal}>
-            <div className={styles.front}>
-              <CardText text={card.front} size="big" />
-            </div>
-            <span className={styles.flipHint}>
-              <FlipIcon />
-              Toque para ver o verso
-            </span>
-          </button>
+          <div className={styles.card}>
+            {/*
+              O cartao fechado e um botao, mas o de ouvir nao pode ficar dentro
+              dele: um botao dentro de outro nao e HTML valido, e tocar no alto-
+              falante viraria o cartao sem querer.
+            */}
+            <button type="button" className={styles.tapArea} onClick={reveal}>
+              <div className={styles.front}>
+                <CardText text={card.front} size="big" />
+              </div>
+              <span className={styles.flipHint}>
+                <FlipIcon />
+                Toque para ver o verso
+              </span>
+            </button>
+            {listen(card.front)}
+          </div>
         )}
       </div>
 

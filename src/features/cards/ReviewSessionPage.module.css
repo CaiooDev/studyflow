@@ -322,3 +322,49 @@
   width: 18px;
   height: 18px;
 }
+
+/*
+  O cartao fechado: a area de toque que vira o cartao. Ela e um botao dentro do
+  `.card`, e nao o cartao inteiro, porque o botao de ouvir mora ali do lado - e
+  botao dentro de botao nao existe em HTML.
+*/
+.tapArea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.listen {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.listen:active {
+  background-color: var(--surface-sunken);
+}
+
+.listen svg {
+  width: 18px;
+  height: 18px;
+}
