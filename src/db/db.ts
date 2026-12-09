@@ -1,7 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie';
+import { seedDecks } from './migrations/decks.ts';
 import type {
   ActiveTimer,
   Card,
+  Deck,
   Lesson,
   QuestionLog,
   ReviewLog,
@@ -25,6 +27,7 @@ export class StudyFlowDatabase extends Dexie {
   sessions!: EntityTable<StudySession, 'id'>;
   questionLogs!: EntityTable<QuestionLog, 'id'>;
   scheduledReviews!: EntityTable<ScheduledReview, 'id'>;
+  decks!: EntityTable<Deck, 'id'>;
   cards!: EntityTable<Card, 'id'>;
   reviewLogs!: EntityTable<ReviewLog, 'id'>;
   /** Tabela de um registro so: o cronometro em andamento deste aparelho. */
@@ -147,6 +150,26 @@ export class StudyFlowDatabase extends Dexie {
             card.suspendedAt ??= null;
           }),
       );
+
+    /*
+     * Versao 9: baralhos.
+     *
+     * A tabela `cards` troca o indice de `subjectId` pelo de `deckId`, porque
+     * o cartao deixou de apontar para uma materia: quem aponta e o baralho.
+     * `pairId` (o laco entre um cartao e o inverso dele) nao e indexado - ele
+     * e null na grande maioria dos cartoes, e o IndexedDB nao indexa null.
+     *
+     * O `upgrade` e a parte que importa, e esta em `migrations/decks.ts`: ele
+     * cria um baralho por materia que tem cartoes, mais o "Geral" para os
+     * cartoes sem materia, e manda cada cartao para o seu. Nenhum cartao perde
+     * o historico nem o estado do FSRS.
+     */
+    this.version(9)
+      .stores({
+        decks: 'id, subjectId, order, updatedAt',
+        cards: 'id, deckId, due, state, updatedAt, [state+due]',
+      })
+      .upgrade((tx) => seedDecks(tx));
   }
 }
 

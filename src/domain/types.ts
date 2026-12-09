@@ -28,6 +28,35 @@ export interface Subject extends SyncableRecord {
   archivedAt: number | null;
 }
 
+/**
+ * Baralho: um grupo de cartoes que se revisa junto. Vai para a nuvem na v2.
+ *
+ * O baralho e quem liga os cartoes a uma materia - **o cartao nao guarda
+ * materia nenhuma**. Com as duas coisas guardando, um cartao arrastado de
+ * baralho passaria a dizer duas verdades sobre a mesma pergunta.
+ *
+ * O limite de cartoes novos por dia e por baralho, e nao do app: um baralho de
+ * vocabulario aguenta 30 palavras novas num dia; um de teoria, nao.
+ */
+export interface Deck extends SyncableRecord {
+  name: string;
+  /** Uma das cores de `SUBJECT_COLORS`. */
+  color: string;
+  /** Emoji mostrado na lista. Vazio = so a cor. */
+  icon: string;
+  /** Materia a que o baralho pertence. null = baralho solto. */
+  subjectId: string | null;
+  /** Limite de cartoes novos por dia **deste** baralho. */
+  newPerDay: number;
+  /** Posicao na lista, comecando em 0. */
+  order: number;
+  /**
+   * Idioma da voz do botao de ouvir, no formato do navegador ("en-US").
+   * null = baralho sem voz, e o botao nao aparece.
+   */
+  language: string | null;
+}
+
 export interface Lesson extends SyncableRecord {
   subjectId: string;
   title: string;
@@ -202,10 +231,12 @@ export interface CardChoice {
  * previa, a exportacao e a deduplicacao da importacao continuam funcionando
  * sem nenhum caso especial, e um cartao de multipla escolha aberto no Anki
  * ainda e um cartao com resposta.
+ *
+ * A materia do cartao e a materia do baralho dele (ver `Deck`).
  */
 export interface Card extends SyncableRecord, FsrsState {
-  /** null = cartao sem materia. */
-  subjectId: string | null;
+  /** Baralho a que o cartao pertence. Todo cartao pertence a exatamente um. */
+  deckId: string;
   front: string;
   back: string;
   kind: CardKind;
@@ -225,6 +256,15 @@ export interface Card extends SyncableRecord, FsrsState {
    * quer parte dele agora.
    */
   suspendedAt: number | null;
+  /**
+   * Liga os dois cartoes de um par invertido (frente<->verso).
+   *
+   * Os dois carregam o **mesmo** `pairId` e cada um tem o seu estado de FSRS:
+   * saber ingles->portugues nao e saber portugues->ingles, e misturar os dois
+   * agendamentos faria o app marcar a revisao errada para os dois. null = o
+   * cartao nao tem inverso.
+   */
+  pairId: string | null;
 }
 
 /**
