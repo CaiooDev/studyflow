@@ -10,7 +10,7 @@ guardado no próprio aparelho: o app abre e funciona offline.
 
 **v1.0**, com quatro funcionalidades novas em cima dela: registro de questões resolvidas por
 sessão, revisões espaçadas pelo algoritmo FSRS, o plano do dia na aba Hoje e os **cartões de
-memorização** (_flashcards_) no estilo do Anki, na aba Revisar.
+memorização** (_flashcards_) no estilo do Anki, organizados em baralhos, na aba Revisar.
 
 A **sincronização (Etapa 5)** já está escrita: login por e-mail e senha, envio e
 recebimento por marcador e _last-write-wins_ por registro. Falta ligar num projeto do Supabase —
@@ -56,15 +56,22 @@ não no `npm run dev`.
   chave para exigir o registro de acertos.
 - **Revisões espaçadas (FSRS)**: ao concluir uma aula ou uma sessão, o app oferece agendar as
   próximas revisões, com retenção alvo de 80% a 95% e prévia das datas.
-- **Cartões de memorização** na aba Revisar, em dois tipos: **frente e verso** em texto simples
-  (trecho entre crases vira código) e **múltipla escolha**, com 2 a 6 alternativas, uma correta e
-  uma explicação opcional. Fila do dia com limite de cartões novos, toque para virar e dois ou
-  quatro botões de resposta, com o intervalo que cada um vai marcar escrito no botão (e um "?" que
-  explica o que cada botão significa). Dá para **pular** um cartão (pelo botão ou arrastando para
-  a esquerda), **adiar para amanhã** ou **suspender** até reativar na lista. No computador:
-  espaço vira o cartão, 1 a 4 respondem, S pula e E edita. O agendamento é o FSRS, da biblioteca
+- **Baralhos** na aba Revisar, como os do Anki: cada baralho é um grupo de cartões que se revisa
+  junto, com cor, emoji, limite próprio de cartões novos por dia e, se você quiser, ligado a uma
+  matéria. Tocar num baralho revisa só ele; "Revisar tudo" junta todos e soma os limites.
+- **Cartões de memorização** em dois tipos: **frente e verso** em texto simples (trecho entre
+  crases vira código) e **múltipla escolha**, com 2 a 6 alternativas, uma correta e uma explicação
+  opcional. Fila do dia com limite de cartões novos, toque para virar e dois ou quatro botões de
+  resposta, com o intervalo que cada um vai marcar escrito no botão (e um "?" que explica o que
+  cada botão significa). Dá para **pular** um cartão (pelo botão ou arrastando para a esquerda),
+  **adiar para amanhã** ou **suspender** até reativar na lista. No computador: espaço vira o
+  cartão, 1 a 4 respondem, S pula e E edita. O agendamento é o FSRS, da biblioteca
   [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs). Dá para importar e exportar no
-  formato de "Notas em texto simples" do Anki (TSV), sem duplicar na reimportação.
+  formato de "Notas em texto simples" do Anki (TSV), com a terceira coluna sendo o baralho e sem
+  duplicar na reimportação.
+- **Para estudar idioma:** um cartão pode nascer junto com o **inverso** (verso → frente), cada um
+  com a sua própria memória no FSRS, e o baralho pode escolher um idioma — aí aparece um botão 🔊
+  que lê o cartão com a voz do próprio aparelho, sem internet e sem serviço nenhum no meio.
 - **Plano do dia** na aba Hoje: calendário em fita da semana e uma linha do tempo com as revisões
   do dia e as próximas aulas pendentes.
 - **Tema** claro, escuro ou seguindo o sistema.

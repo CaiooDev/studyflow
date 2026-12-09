@@ -50,7 +50,7 @@ src/
   db/         schema Dexie, migrations, repositórios (único lugar que acessa o banco)
   features/
     subjects/ matérias e aulas
-    cards/    cartões de memorização (flashcards) e a sessão de revisão
+    cards/    baralhos, cartões de memorização (flashcards) e a sessão de revisão
     timer/    cronômetro, histórico de sessões e questões resolvidas
     reviews/  agendamento de revisões espaçadas (FSRS)
     stats/    painel "Hoje" e estatísticas
@@ -80,9 +80,14 @@ Entidades:
 - `StudySession` (sessão finalizada): `subjectId: string | null`, `segments: { start: number; end: number }[]`, `source: 'timer' | 'manual'`, `note?`
 - `ActiveTimer` (**só local, nunca sincroniza**; registro único): `subjectId`, `segments` já fechados, `currentStart: number | null`, `status: 'running' | 'paused'`
 - `QuestionLog` (questões resolvidas): `sessionId: string | null`, `subjectId: string | null`, `totalQuestions`, `correctQuestions: number | null`, `isCorrectRequired`
-- `Card` (cartão de memorização): `subjectId: string | null`, `front`, `back`, `kind: 'basic' | 'choice'`, `choices: { id, text }[]`, `correctChoiceId`, `shuffleChoices`, `explanation`, `suspendedAt: number | null` + o estado FSRS completo, com os nomes do `ts-fsrs` em `snake_case` (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`). **No cartão de múltipla escolha o `back` continua existindo**: ele guarda o texto da alternativa correta, e é isso que deixa a lista, a prévia, a exportação e a deduplicação da importação funcionarem sem caso especial.
+- `Deck` (baralho): `name`, `color`, `icon`, `subjectId: string | null` (null = baralho solto), `newPerDay`, `order`, `language: string | null` (o idioma do botão 🔊; null = sem voz)
+- `Card` (cartão de memorização): `deckId: string`, `front`, `back`, `kind: 'basic' | 'choice'`, `choices: { id, text }[]`, `correctChoiceId`, `shuffleChoices`, `explanation`, `suspendedAt: number | null`, `pairId: string | null` (liga os dois cartões de um par invertido) + o estado FSRS completo, com os nomes do `ts-fsrs` em `snake_case` (`due`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `state`, `last_review`). **No cartão de múltipla escolha o `back` continua existindo**: ele guarda o texto da alternativa correta, e é isso que deixa a lista, a prévia, a exportação e a deduplicação da importação funcionarem sem caso especial.
 - `ReviewLog` (resposta dada a um cartão; **só de acrescentar**, nunca editado nem excluído): `cardId`, `rating: 1..4`, `reviewedAt` + o estado do cartão **antes** daquela resposta
 - `ScheduledReview` (revisão espaçada do FSRS): `subjectId`, `lessonId: string | null`, `title`, `scheduledFor`, `estimatedMinutes`, `status: 'pending' | 'completed' | 'skipped'`, `targetRetention`, `stability`, `difficulty`
+
+**O cartão não tem matéria.** A matéria de um cartão é a matéria do baralho dele: com os dois
+guardando, um cartão movido de baralho diria duas coisas diferentes sobre a mesma pergunta. Por
+isso a tela da matéria lê os baralhos ligados a ela, e a deduplicação da importação é por baralho.
 
 O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas não excluídas), nunca armazenado.
 
@@ -123,7 +128,7 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
 | 2   | **Cronômetro**: lógica em `domain/` com testes, iniciar/pausar/retomar/finalizar, matéria opcional, histórico, sessão manual, aviso de sessão esquecida                                                                                                                                                                | Bloquear a tela 10 min e voltar com o tempo certo                       |
 | 3   | **Hoje + Estatísticas**: hoje, semana, total, nº de sessões, gráfico dos últimos 7 dias, tempo por matéria                                                                                                                                                                                                             | Números batem com o histórico                                           |
 | 4   | **Polimento → v1.0**: tema claro/escuro, animações, estados vazios, boas-vindas, "Como instalar", exportar/importar JSON, aviso de nova versão, `storage.persist()`                                                                                                                                                    | Outra pessoa instala e usa sem explicação                               |
-| 4.5 | **Cartões de memorização (flashcards)**: aba Revisar, agendamento pelo `ts-fsrs`, fila diária com limite de novos, 2 ou 4 botões de resposta, import/export TSV do Anki                                                                                                                                                | Importar o glossário do Anki e revisar sem duplicar nada                |
+| 4.5 | **Cartões de memorização (flashcards)**: aba Revisar, baralhos, agendamento pelo `ts-fsrs`, fila diária com limite de novos por baralho, 2 ou 4 botões de resposta, import/export TSV do Anki                                                                                                                          | Importar o glossário do Anki e revisar sem duplicar nada                |
 | 5   | **Sync → v2.0**: Supabase (tabelas + RLS por `user_id = auth.uid()`), login OTP, push/pull com cursor, _last-write-wins_ por registro, excluir conta, política de privacidade                                                                                                                                          | Criar no Android → aparece no iPhone, inclusive depois de ficar offline |
 | 6   | **Extras**: metas e sequência de dias, arquivar matéria, layout de tablet em duas colunas, Pomodoro, notificações                                                                                                                                                                                                      | Conforme uso real                                                       |
 
@@ -394,8 +399,65 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   **A prévia dos intervalos usa o relógio de minuto em minuto** (`useNow`), e não `Date.now()` na
   hora de desenhar: um "3 dias" não pode virar "4 dias" enquanto a pessoa olha para o botão.
 
+- 2026-12-09 — **Baralhos (_decks_), pedido fora da trilha das etapas.** O cartão deixou de
+  pertencer a uma matéria e passou a pertencer a um **baralho**, como no Anki. Entidade `Deck`
+  (nome, cor, emoji, matéria opcional, limite de cartões novos por dia, ordem, idioma da voz),
+  Dexie na versão 9, aba Revisar virou lista de baralhos com "X para hoje" em cada um e
+  "Revisar tudo" em cima, tela do baralho com contadores e limite editável, criar/renomear/
+  reordenar/excluir com desfazer, baralho no formulário do cartão (lembrando o último usado),
+  terceira coluna do TSV virou o baralho, baralhos no backup JSON, na sincronização e no
+  `supabase/schema.sql`. Os dois opcionais entraram: cartão **invertido** (verso → frente, com
+  FSRS próprio) e botão **🔊** que lê o cartão com a voz do aparelho. 584 testes (eram 506).
+- 2026-12-09 — **Decisões técnicas dos baralhos.**
+  **O cartão perdeu o `subjectId`.** A matéria de um cartão é a matéria do baralho dele. Com os
+  dois guardando, um cartão movido de baralho diria duas coisas diferentes sobre a mesma pergunta,
+  e cada tela teria que escolher em qual acreditar. A coluna `subject_id` continua existindo em
+  `public.cards`, sem uso: um `drop column` num arquivo que é rodado de novo a cada mudança não
+  vale o risco.
+  **A migração (versão 9) cria um baralho por matéria que já tem cartões**, mais um "Geral" para
+  os que não tinham matéria, e manda cada cartão para o seu. Nenhum histórico e nenhum estado do
+  FSRS é tocado. Cada baralho nasce com o limite de novos por dia que a pessoa **já estava
+  usando** (o do `localStorage`), não com os 20 do padrão: o primeiro dia depois da atualização
+  tem que parecer o dia anterior. Em Ajustes aquele número virou "o padrão de um baralho novo".
+  **O limite de novos por dia é por baralho, e isso faz "revisar um" e "revisar tudo" serem a
+  mesma função:** quem chama diz quais baralhos estão em jogo, e os limites se somam porque cada
+  baralho gasta a vaga dele. Cartão de baralho fora da lista não entra na fila **nem nas contas** —
+  é esse detalhe que impede um cartão de CS50 de aparecer na revisão de Inglês.
+  **"Novos de hoje" continua saindo do histórico**, só que agrupado por baralho. O `ReviewLog` não
+  guarda baralho de propósito: se guardasse, mover um cartão de baralho mudaria o passado.
+  **A deduplicação da importação passou de matéria para baralho.** Dois baralhos são grupos
+  independentes: importar um arquivo no de Inglês não pode sobrescrever um cartão de CS50 que por
+  acaso faz a mesma pergunta.
+  **Arquivo e linha do servidor sem baralho** (gravados antes dos baralhos existirem) recebem uma
+  marca no lugar do id; quem grava troca a marca pelo baralho "Geral" e só cria esse baralho se
+  algum cartão estiver marcado. Recusar o cartão perderia o estudo de quem abriu um arquivo
+  antigo, e inventar um id deixaria cartões apontando para um baralho que não existe no banco.
+  Como efeito colateral bom, um arquivo TSV exportado **antes** dos baralhos traz a matéria na
+  terceira coluna — reimportá-lo cria os baralhos com o nome das matérias, que é onde eles devem
+  ficar mesmo.
+  **Excluir um baralho pergunta primeiro o que fazer com os cartões** (mover para outro ou excluir
+  junto) e **não vem com resposta escolhida**: uma das duas salva meses de revisão e a outra manda
+  tudo para a lixeira, então adivinhar seria exatamente o erro caro. Baralho vazio só confirma.
+  **O cartão invertido são dois registros ligados por `pairId`**, cada um com a sua memória no
+  FSRS — é o ponto: lembrar "cat → gato" não é a mesma habilidade que lembrar "gato → cat". Eles
+  nascem juntos, numa transação só, e dali em diante são independentes; a lista marca "↔ invertido".
+  Só vale para frente e verso: inverter uma múltipla escolha não quer dizer nada.
+  **A voz é a do próprio navegador** (`speechSynthesis`), sem serviço externo e sem nada saindo do
+  aparelho. O idioma é escolhido no baralho, e sem idioma o botão não aparece. A escolha da voz é
+  função pura e **prefere uma instalada no aparelho**: voz remota precisa de internet, e este app é
+  para o ônibus. No iPhone a lista de vozes chega atrasada, então a sessão a pede ao abrir
+  (`primeVoices`) e a leitura só acontece a partir de um toque, que é o que o Safari exige.
+  **Exportar ficou em dois lugares:** o baralho exporta só os cartões dele, Ajustes exporta tudo.
+  **O arquivo diz o baralho na terceira coluna**, e também aceita os cabeçalhos do Anki
+  `#deck column:3` (que é o que a nossa exportação escreve) e `#deck:Nome`.
+- 2026-12-09 — **Falta rodar o SQL no Supabase de novo**: o `schema.sql` ganhou a tabela `decks` e
+  duas colunas em `cards` (`deck_id`, `pair_id`). Colar o arquivo inteiro no SQL Editor e rodar; é
+  seguro rodar de novo. E **falta testar em aparelho real**: a migração 8 → 9 em cima dos dados
+  instalados (os cartões antigos têm que aparecer nos baralhos certos), importar um TSV com três
+  baralhos, revisar só um deles e o botão 🔊 no iPhone.
+
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
   _Confirm email_ desligado, `.env` e as variáveis no Cloudflare) — o `schema.sql` já inclui as
-  tabelas `cards` e `review_logs`, e rodar o arquivo inteiro de novo é seguro. Com isso, testar o
+  tabelas `decks`, `cards` e `review_logs`, e rodar o arquivo inteiro de novo é seguro. Com isso, testar o
   caminho completo (criar no Android → aparecer no iPhone, inclusive depois de ficar offline) e aí
   subir a versão para `2.0.0`.
