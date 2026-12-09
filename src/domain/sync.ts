@@ -11,6 +11,7 @@
  */
 import type {
   Card,
+  Deck,
   Lesson,
   QuestionLog,
   ReviewLog,
@@ -26,6 +27,7 @@ import {
   asReviewLog,
   asScheduledReview,
   asSession,
+  asDeck,
   asSubject,
   asText,
   isObject,
@@ -38,19 +40,27 @@ export const REMOTE_TABLE = {
   sessions: 'sessions',
   questionLogs: 'question_logs',
   scheduledReviews: 'scheduled_reviews',
+  decks: 'decks',
   cards: 'cards',
   reviewLogs: 'review_logs',
 } as const;
 
 export type SyncTable = keyof typeof REMOTE_TABLE;
 
-/** Todas as tabelas, na ordem em que sao enviadas. */
+/**
+ * Todas as tabelas, na ordem em que sao enviadas.
+ *
+ * `decks` vem antes de `cards` so por capricho de leitura: nao existe chave
+ * estrangeira entre as tabelas de dados (ver o comeco de `supabase/schema.sql`),
+ * entao um cartao que chegue antes do baralho dele nao derruba nada.
+ */
 export const SYNC_TABLES: SyncTable[] = [
   'subjects',
   'lessons',
   'sessions',
   'questionLogs',
   'scheduledReviews',
+  'decks',
   'cards',
   'reviewLogs',
 ];
@@ -147,7 +157,7 @@ export function scheduledReviewToRow(review: ScheduledReview, userId: string): R
 export function cardToRow(card: Card, userId: string): RemoteRow {
   return {
     ...baseRow(card, userId),
-    subject_id: card.subjectId,
+    deck_id: card.deckId,
     front: card.front,
     back: card.back,
     due: card.due,
@@ -169,6 +179,21 @@ export function cardToRow(card: Card, userId: string): RemoteRow {
     shuffle_choices: card.shuffleChoices,
     explanation: card.explanation,
     suspended_at: card.suspendedAt,
+    pair_id: card.pairId,
+  };
+}
+
+export function deckToRow(deck: Deck, userId: string): RemoteRow {
+  return {
+    ...baseRow(deck, userId),
+    name: deck.name,
+    color: deck.color,
+    icon: deck.icon,
+    subject_id: deck.subjectId,
+    new_per_day: deck.newPerDay,
+    // `order` e palavra reservada no SQL, como nas outras tabelas.
+    sort_order: deck.order,
+    language: deck.language,
   };
 }
 
@@ -269,33 +294,57 @@ export function rowToScheduledReview(row: unknown): ScheduledReview | null {
   });
 }
 
-export function rowToCard(row: unknown): Card | null {
+export function rowToDeck(row: unknown): Deck | null {
   if (!isObject(row)) return null;
 
-  return asCard({
+  return asDeck({
     ...baseFields(row),
+    name: row.name,
+    color: row.color,
+    icon: row.icon ?? '',
     subjectId: row.subject_id ?? null,
-    front: row.front,
-    back: row.back,
-    due: row.due,
-    stability: row.stability,
-    difficulty: row.difficulty,
-    elapsed_days: row.elapsed_days,
-    scheduled_days: row.scheduled_days,
-    learning_steps: row.learning_steps ?? 0,
-    reps: row.reps,
-    lapses: row.lapses,
-    state: row.state,
-    last_review: row.last_review ?? null,
-    // Linha gravada por uma versao antiga do app nao tem as colunas novas: ela
-    // e um cartao de frente e verso, que e o que ela sempre foi.
-    kind: row.kind ?? 'basic',
-    choices: row.choices ?? [],
-    correctChoiceId: row.correct_choice_id ?? null,
-    shuffleChoices: row.shuffle_choices ?? true,
-    explanation: row.explanation ?? '',
-    suspendedAt: row.suspended_at ?? null,
+    newPerDay: row.new_per_day,
+    order: row.sort_order,
+    language: row.language ?? null,
   });
+}
+
+/**
+ * `fallbackDeckId` e para onde vai a linha que chegar sem baralho - o caso de
+ * um aparelho que ainda esta numa versao anterior aos baralhos e acabou de
+ * enviar os cartoes dele.
+ */
+export function rowToCard(row: unknown, fallbackDeckId: string): Card | null {
+  if (!isObject(row)) return null;
+
+  return asCard(
+    {
+      ...baseFields(row),
+      deckId: row.deck_id ?? null,
+      front: row.front,
+      back: row.back,
+      due: row.due,
+      stability: row.stability,
+      difficulty: row.difficulty,
+      elapsed_days: row.elapsed_days,
+      scheduled_days: row.scheduled_days,
+      learning_steps: row.learning_steps ?? 0,
+      reps: row.reps,
+      lapses: row.lapses,
+      state: row.state,
+      last_review: row.last_review ?? null,
+      // Linha gravada por uma versao antiga do app nao tem as colunas novas: ela
+      // e um cartao de frente e verso, que e o que ela sempre foi.
+      kind: row.kind ?? 'basic',
+      choices: row.choices ?? [],
+      correctChoiceId: row.correct_choice_id ?? null,
+      shuffleChoices: row.shuffle_choices ?? true,
+      explanation: row.explanation ?? '',
+      suspendedAt: row.suspended_at ?? null,
+      pairId: row.pair_id ?? null,
+    },
+    fallbackDeckId,
+  );
 }
 
 export function rowToReviewLog(row: unknown): ReviewLog | null {

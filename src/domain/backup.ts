@@ -10,6 +10,7 @@
  */
 import type {
   Card,
+  Deck,
   Lesson,
   QuestionLog,
   ReviewLog,
@@ -19,6 +20,7 @@ import type {
 } from './types.ts';
 import {
   asCard,
+  asDeck,
   asLesson,
   asQuestionLog,
   asReviewLog,
@@ -30,6 +32,8 @@ import {
   isObject,
   readList,
 } from './records.ts';
+
+import { ORPHAN_DECK_ID } from './decks.ts';
 
 export const BACKUP_APP = 'studyflow';
 
@@ -48,6 +52,12 @@ export interface BackupData {
   questionLogs: QuestionLog[];
   /** Revisoes espacadas. Tambem chegou depois do formato 1. */
   scheduledReviews: ScheduledReview[];
+  /**
+   * Baralhos. Chegaram depois dos cartoes: um arquivo anterior a eles nao tem
+   * essa lista, e os cartoes dele vem sem baralho - e por isso que a leitura
+   * precisa saber para onde mandar os cartoes orfaos (ver `parseBackup`).
+   */
+  decks: Deck[];
   /** Cartoes de memorizacao. Chegaram na Etapa 4.5, pelo mesmo caminho. */
   cards: Card[];
   /**
@@ -99,8 +109,18 @@ export type BackupParseResult = { ok: true; parsed: BackupParsed } | { ok: false
 
 const NOT_A_BACKUP = 'Esse arquivo não parece um backup do StudyFlow.';
 
-/** Le o texto de um arquivo escolhido pelo usuario. */
-export function parseBackup(text: string): BackupParseResult {
+/**
+ * Le o texto de um arquivo escolhido pelo usuario.
+ *
+ * Os cartoes de um arquivo feito antes de os baralhos existirem chegam sem
+ * baralho, e saem daqui carimbados com `ORPHAN_DECK_ID`: esta funcao e pura e
+ * roda antes de a pessoa confirmar, entao ela nao pode criar baralho nenhum.
+ * Quem grava (`db/backup.ts`) troca o carimbo pelo "Geral".
+ */
+export function parseBackup(
+  text: string,
+  fallbackDeckId: string = ORPHAN_DECK_ID,
+): BackupParseResult {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -123,7 +143,8 @@ export function parseBackup(text: string): BackupParseResult {
   const sessions = readList(raw.data.sessions, asSession);
   const questionLogs = readList(raw.data.questionLogs, asQuestionLog);
   const scheduledReviews = readList(raw.data.scheduledReviews, asScheduledReview);
-  const cards = readList(raw.data.cards, asCard);
+  const decks = readList(raw.data.decks, asDeck);
+  const cards = readList(raw.data.cards, (item) => asCard(item, fallbackDeckId));
   const reviewLogs = readList(raw.data.reviewLogs, asReviewLog);
 
   return {
@@ -140,6 +161,7 @@ export function parseBackup(text: string): BackupParseResult {
           sessions: sessions.items,
           questionLogs: questionLogs.items,
           scheduledReviews: scheduledReviews.items,
+          decks: decks.items,
           cards: cards.items,
           reviewLogs: reviewLogs.items,
         },
@@ -150,6 +172,7 @@ export function parseBackup(text: string): BackupParseResult {
         sessions.skipped +
         questionLogs.skipped +
         scheduledReviews.skipped +
+        decks.skipped +
         cards.skipped +
         reviewLogs.skipped,
     },

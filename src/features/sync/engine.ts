@@ -19,6 +19,7 @@ import {
   pullSince,
   REMOTE_TABLE,
   rowToCard,
+  rowToDeck,
   rowToLesson,
   rowToQuestionLog,
   rowToReviewLog,
@@ -26,6 +27,7 @@ import {
   rowToSession,
   rowToSubject,
   cardToRow,
+  deckToRow,
   lessonToRow,
   questionLogToRow,
   reviewLogToRow,
@@ -34,6 +36,8 @@ import {
   subjectToRow,
 } from '../../domain/sync.ts';
 import type { SyncableRecord } from '../../domain/types.ts';
+import { ensureDefaultDeck } from '../../db/decks.ts';
+import { ORPHAN_DECK_ID } from '../../domain/decks.ts';
 import { fetchRows, SyncError, upsertRows } from './client.ts';
 import { isSyncConfigured } from './config.ts';
 import { readSession } from './session.ts';
@@ -85,6 +89,10 @@ async function push(outgoing: LocalRecords, userId: string): Promise<void> {
   await upsertInChunks(
     REMOTE_TABLE.scheduledReviews,
     outgoing.scheduledReviews.map((record) => scheduledReviewToRow(record, userId)),
+  );
+  await upsertInChunks(
+    REMOTE_TABLE.decks,
+    outgoing.decks.map((record) => deckToRow(record, userId)),
   );
   await upsertInChunks(
     REMOTE_TABLE.cards,
@@ -160,6 +168,7 @@ async function run(): Promise<SyncOutcome> {
     ...outgoing.sessions,
     ...outgoing.questionLogs,
     ...outgoing.scheduledReviews,
+    ...outgoing.decks,
     ...outgoing.cards,
     ...outgoing.reviewLogs,
   ];
@@ -177,7 +186,24 @@ async function run(): Promise<SyncOutcome> {
     rowToScheduledReview,
   );
 
-  const cards = await pullTable(REMOTE_TABLE.cards, since, rowToCard);
+  const decks = await pullTable(REMOTE_TABLE.decks, since, rowToDeck);
+
+  /*
+   * Linha de cartao sem baralho so aparece se outro aparelho ainda estiver numa
+   * versao anterior aos baralhos. Ela chega carimbada e vai para o "Geral",
+   * criado **so quando houver alguma** - e a mesma regra do backup em arquivo,
+   * para quem nunca topou com um aparelho antigo nao ganhar um baralho vazio.
+   */
+  const cards = await pullTable(REMOTE_TABLE.cards, since, (row) => rowToCard(row, ORPHAN_DECK_ID));
+
+  const orphans = cards.records.some((card) => card.deckId === ORPHAN_DECK_ID);
+  const rescueDeckId = orphans ? await ensureDefaultDeck() : null;
+  const incomingCards =
+    rescueDeckId === null
+      ? cards.records
+      : cards.records.map((card) =>
+          card.deckId === ORPHAN_DECK_ID ? { ...card, deckId: rescueDeckId } : card,
+        );
   const reviewLogs = await pullTable(REMOTE_TABLE.reviewLogs, since, rowToReviewLog);
 
   const applied = await applyIncoming({
@@ -186,7 +212,8 @@ async function run(): Promise<SyncOutcome> {
     sessions: sessions.records,
     questionLogs: questionLogs.records,
     scheduledReviews: scheduledReviews.records,
-    cards: cards.records,
+    decks: decks.records,
+    cards: incomingCards,
     reviewLogs: reviewLogs.records,
   });
 
@@ -197,6 +224,7 @@ async function run(): Promise<SyncOutcome> {
       ...sessions.rows,
       ...questionLogs.rows,
       ...scheduledReviews.rows,
+      ...decks.rows,
       ...cards.rows,
       ...reviewLogs.rows,
     ],

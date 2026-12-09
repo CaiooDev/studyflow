@@ -22,9 +22,12 @@ import {
   sessionToRow,
   subjectToRow,
   SYNC_TABLES,
+  deckToRow,
+  rowToDeck,
 } from './sync.ts';
 import type {
   Card,
+  Deck,
   Lesson,
   QuestionLog,
   ReviewLog,
@@ -33,9 +36,23 @@ import type {
   Subject,
 } from './types.ts';
 
+const DECK: Deck = {
+  id: 'd1',
+  name: 'CS50',
+  color: '#7c8cff',
+  icon: '📘',
+  subjectId: 's1',
+  newPerDay: 30,
+  order: 1,
+  language: 'en-US',
+  createdAt: 1,
+  updatedAt: 2,
+  deletedAt: null,
+};
+
 const CARD: Card = {
   id: 'c1',
-  subjectId: 's1',
+  deckId: 'd1',
   front: 'O que é `malloc`?',
   back: 'Aloca memória\nno heap',
   due: 9000,
@@ -53,6 +70,7 @@ const CARD: Card = {
   correctChoiceId: null,
   shuffleChoices: true,
   explanation: '',
+  pairId: null,
   suspendedAt: null,
   createdAt: 10,
   updatedAt: 20,
@@ -75,6 +93,7 @@ const REVIEW_LOG: ReviewLog = {
   deletedAt: null,
 };
 
+const FALLBACK = 'resgate';
 const USER = '11111111-1111-4111-8111-111111111111';
 
 const SUBJECT: Subject = {
@@ -262,18 +281,17 @@ describe('ida e volta dos cartoes', () => {
 
     expect(row).toMatchObject({
       user_id: USER,
-      subject_id: 's1',
+      deck_id: 'd1',
       scheduled_days: 3,
       last_review: 8000,
       state: 2,
     });
-    expect(rowToCard(asServerRow(row))).toEqual(CARD);
+    expect(rowToCard(asServerRow(row), FALLBACK), FALLBACK).toEqual(CARD);
   });
 
-  it('leva e traz o cartao sem materia e nunca revisado', () => {
+  it('leva e traz o cartao nunca revisado', () => {
     const card: Card = {
       ...CARD,
-      subjectId: null,
       state: 0,
       stability: 0,
       difficulty: 0,
@@ -282,7 +300,7 @@ describe('ida e volta dos cartoes', () => {
       last_review: null,
     };
 
-    expect(rowToCard(asServerRow(cardToRow(card, USER)))).toEqual(card);
+    expect(rowToCard(asServerRow(cardToRow(card, USER)), FALLBACK)).toEqual(card);
   });
 
   it('leva e traz a multipla escolha, com as alternativas em JSON', () => {
@@ -303,14 +321,14 @@ describe('ida e volta dos cartoes', () => {
     const row = cardToRow(card, USER);
 
     expect(row).toMatchObject({ kind: 'choice', correct_choice_id: 'a', shuffle_choices: false });
-    expect(rowToCard(asServerRow(row))).toEqual(card);
+    expect(rowToCard(asServerRow(row), FALLBACK)).toEqual(card);
   });
 
   it('leva e traz o cartao suspenso', () => {
     const card: Card = { ...CARD, suspendedAt: 12345 };
 
     expect(cardToRow(card, USER)).toMatchObject({ suspended_at: 12345 });
-    expect(rowToCard(asServerRow(cardToRow(card, USER)))).toEqual(card);
+    expect(rowToCard(asServerRow(cardToRow(card, USER)), FALLBACK)).toEqual(card);
   });
 
   it('linha gravada por uma versao antiga, sem as colunas novas, e frente e verso', () => {
@@ -321,14 +339,15 @@ describe('ida e volta dos cartoes', () => {
     delete row.shuffle_choices;
     delete row.explanation;
     delete row.suspended_at;
+    delete row.pair_id;
 
-    expect(rowToCard(asServerRow(row))).toEqual(CARD);
+    expect(rowToCard(asServerRow(row), FALLBACK), FALLBACK).toEqual(CARD);
   });
 
   it('entende a coluna `learning_steps` vazia como zero', () => {
     const row = { ...cardToRow(CARD, USER), learning_steps: null };
 
-    expect(rowToCard(asServerRow(row))?.learning_steps).toBe(0);
+    expect(rowToCard(asServerRow(row), FALLBACK)?.learning_steps).toBe(0);
   });
 
   it('leva e traz a resposta do historico', () => {
@@ -339,9 +358,9 @@ describe('ida e volta dos cartoes', () => {
   });
 
   it('descarta linha de cartao estragada, em vez de remendar', () => {
-    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), front: null }))).toBeNull();
-    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), state: 9 }))).toBeNull();
-    expect(rowToCard('nem objeto')).toBeNull();
+    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), front: null }), FALLBACK)).toBeNull();
+    expect(rowToCard(asServerRow({ ...cardToRow(CARD, USER), state: 9 }), FALLBACK)).toBeNull();
+    expect(rowToCard('nem objeto', FALLBACK)).toBeNull();
 
     expect(
       rowToReviewLog(asServerRow({ ...reviewLogToRow(REVIEW_LOG, USER), rating: 0 })),
@@ -429,5 +448,55 @@ describe('pullSince', () => {
   it('sem marcador, pede tudo', () => {
     expect(pullSince(null)).toBeNull();
     expect(pullSince('qualquer coisa')).toBeNull();
+  });
+});
+
+describe('baralhos na sincronizacao', () => {
+  it('leva e traz o baralho inteiro', () => {
+    const row = deckToRow(DECK, USER);
+
+    expect(row).toMatchObject({
+      user_id: USER,
+      name: 'CS50',
+      subject_id: 's1',
+      new_per_day: 30,
+      // `order` e palavra reservada no SQL.
+      sort_order: 1,
+      language: 'en-US',
+    });
+    expect(rowToDeck(asServerRow(row))).toEqual(DECK);
+  });
+
+  it('leva e traz o baralho solto, sem materia e sem voz', () => {
+    const deck: Deck = { ...DECK, subjectId: null, language: null, icon: '' };
+
+    expect(rowToDeck(asServerRow(deckToRow(deck, USER)))).toEqual(deck);
+  });
+
+  it('linha de baralho estragada e descartada, nao remendada', () => {
+    expect(rowToDeck(asServerRow({ ...deckToRow(DECK, USER), name: null }))).toBeNull();
+    expect(rowToDeck(asServerRow({ ...deckToRow(DECK, USER), sort_order: 'dois' }))).toBeNull();
+    expect(rowToDeck('nem objeto')).toBeNull();
+  });
+
+  it('o baralho entra na lista de tabelas, antes dos cartoes', () => {
+    expect(SYNC_TABLES).toContain('decks');
+    expect(SYNC_TABLES.indexOf('decks')).toBeLessThan(SYNC_TABLES.indexOf('cards'));
+    expect(REMOTE_TABLE.decks).toBe('decks');
+  });
+
+  it('linha de cartao sem baralho vai para o baralho de resgate', () => {
+    // E o que chega de um aparelho que ainda esta numa versao antiga do app.
+    const row = cardToRow(CARD, USER) as Record<string, unknown>;
+    delete row.deck_id;
+
+    expect(rowToCard(asServerRow(row), FALLBACK)?.deckId).toBe(FALLBACK);
+  });
+
+  it('o par do cartao invertido atravessa o servidor', () => {
+    const card: Card = { ...CARD, pairId: 'par-1' };
+
+    expect(cardToRow(card, USER)).toMatchObject({ pair_id: 'par-1' });
+    expect(rowToCard(asServerRow(cardToRow(card, USER)), FALLBACK)).toEqual(card);
   });
 });

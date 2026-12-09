@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backupFileName, BACKUP_FORMAT, buildBackup, parseBackup } from './backup.ts';
 import type { BackupData } from './backup.ts';
+import { ORPHAN_DECK_ID } from './decks.ts';
 import type { Subject } from './types.ts';
 
 function subject(id: string, updatedAt: number, name = 'Cálculo'): Subject {
@@ -73,10 +74,25 @@ const DADOS: BackupData = {
       deletedAt: null,
     },
   ],
+  decks: [
+    {
+      id: 'd1',
+      name: 'CS50',
+      color: '#7c8cff',
+      icon: '',
+      subjectId: 's1',
+      newPerDay: 20,
+      order: 0,
+      language: null,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    },
+  ],
   cards: [
     {
       id: 'c1',
-      subjectId: 's1',
+      deckId: 'd1',
       front: 'O que é um ponteiro?',
       back: 'Uma variável que guarda um endereço',
       due: 9000,
@@ -95,6 +111,7 @@ const DADOS: BackupData = {
       shuffleChoices: true,
       explanation: '',
       suspendedAt: null,
+      pairId: null,
       createdAt: 1,
       updatedAt: 1,
       deletedAt: null,
@@ -411,15 +428,6 @@ describe('parseBackup com cartoes', () => {
     expect(result.parsed.skipped).toBe(0);
   });
 
-  it('aceita cartao sem materia', () => {
-    const card = { ...DADOS.cards[0], subjectId: null };
-    const result = parseBackup(file({ ...DADOS, cards: [card] }));
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.parsed.file.data.cards).toEqual([card]);
-  });
-
   it('aceita cartao sem o passo de aprendizado, lendo como zero', () => {
     // Arquivo gerado antes de o campo existir: a lista chega sem ele.
     const card: Record<string, unknown> = { ...DADOS.cards[0] };
@@ -443,7 +451,6 @@ describe('parseBackup com cartoes', () => {
           { ...card, state: 9 },
           { ...card, due: null },
           { ...card, stability: -1 },
-          { ...card, subjectId: 7 },
         ],
       }),
     );
@@ -451,7 +458,7 @@ describe('parseBackup com cartoes', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.parsed.file.data.cards).toEqual([]);
-    expect(result.parsed.skipped).toBe(6);
+    expect(result.parsed.skipped).toBe(5);
   });
 
   it('joga fora resposta sem cartao, com nota estranha ou sem data', () => {
@@ -487,5 +494,119 @@ describe('parseBackup com cartoes', () => {
     ];
 
     expect(new Set(ids).size).toBe(1);
+  });
+});
+
+describe('parseBackup com baralhos', () => {
+  function file(data: unknown) {
+    return JSON.stringify({ app: 'studyflow', format: 1, exportedAt: 1, appVersion: '1', data });
+  }
+
+  it('o baralho volta inteiro do arquivo', () => {
+    const result = parseBackup(file(DADOS));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.decks).toEqual(DADOS.decks);
+  });
+
+  it('arquivo antigo, sem a lista de baralhos, e lido como "nenhum"', () => {
+    const result = parseBackup(file({ subjects: DADOS.subjects, lessons: [], sessions: [] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.decks).toEqual([]);
+  });
+
+  it('joga fora baralho sem nome, sem cor ou sem ordem', () => {
+    const result = parseBackup(
+      file({
+        ...DADOS,
+        decks: [
+          { ...DADOS.decks[0], name: '   ' },
+          { ...DADOS.decks[0], color: 7 },
+          { ...DADOS.decks[0], order: null },
+          { ...DADOS.decks[0], subjectId: 42 },
+        ],
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.decks).toEqual([]);
+    expect(result.parsed.skipped).toBe(4);
+  });
+
+  it('limite de novos fora da faixa e corrigido, nao recusado', () => {
+    const result = parseBackup(
+      file({ ...DADOS, decks: [{ ...DADOS.decks[0], newPerDay: 99999 }] }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.decks[0]?.newPerDay).toBe(200);
+  });
+
+  it('idioma que o app nao conhece deixa o baralho sem voz', () => {
+    const result = parseBackup(
+      file({ ...DADOS, decks: [{ ...DADOS.decks[0], language: 'klingon' }] }),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.decks[0]?.language).toBeNull();
+  });
+
+  it('cartao de arquivo antigo, sem baralho, vai para o baralho de resgate', () => {
+    // E o caso de todo backup feito antes dos baralhos existirem: recusar o
+    // cartao perderia o estudo de quem abriu um arquivo guardado.
+    const antigo = { ...DADOS.cards[0] } as Record<string, unknown>;
+    delete antigo.deckId;
+
+    const result = parseBackup(file({ ...DADOS, cards: [antigo] }), 'resgate');
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]?.deckId).toBe('resgate');
+    expect(result.parsed.skipped).toBe(0);
+  });
+
+  it('sem dizer o baralho de resgate, o cartao antigo fica carimbado', () => {
+    const antigo = { ...DADOS.cards[0] } as Record<string, unknown>;
+    delete antigo.deckId;
+
+    const result = parseBackup(file({ ...DADOS, cards: [antigo] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]?.deckId).toBe(ORPHAN_DECK_ID);
+  });
+
+  it('cartao com baralho em branco tambem e resgatado', () => {
+    const result = parseBackup(
+      file({ ...DADOS, cards: [{ ...DADOS.cards[0], deckId: '' }] }),
+      'resgate',
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]?.deckId).toBe('resgate');
+  });
+
+  it('cartao com baralho que nao e texto e recusado', () => {
+    const result = parseBackup(file({ ...DADOS, cards: [{ ...DADOS.cards[0], deckId: 42 }] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards).toEqual([]);
+    expect(result.parsed.skipped).toBe(1);
+  });
+
+  it('o par do cartao invertido atravessa o arquivo', () => {
+    const result = parseBackup(file({ ...DADOS, cards: [{ ...DADOS.cards[0], pairId: 'par-1' }] }));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parsed.file.data.cards[0]?.pairId).toBe('par-1');
   });
 });

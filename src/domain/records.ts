@@ -12,6 +12,8 @@
  * arquivo e para a sincronizacao na nuvem.
  */
 import { isBlankCardText } from './cards/text.ts';
+import { clampNewPerDay, DEFAULT_NEW_PER_DAY } from './cards/settings.ts';
+import { asDeckLanguage } from './decks.ts';
 import { isClockTime } from './timeinput.ts';
 import type {
   Card,
@@ -19,6 +21,7 @@ import type {
   CardKind,
   CardRating,
   CardState,
+  Deck,
   FsrsState,
   Lesson,
   QuestionLog,
@@ -93,6 +96,41 @@ export function asSubject(value: unknown): Subject | null {
     order,
     archivedAt: archivedAt ?? null,
     ...(icon === null ? {} : { icon }),
+  };
+}
+
+/**
+ * Um baralho.
+ *
+ * O limite de novos por dia e o idioma passam por leitura desconfiada em vez de
+ * serem recusados: um arquivo com `newPerDay: 9999` nao e um arquivo invalido,
+ * e um idioma que o app nao conhece so quer dizer que aquele baralho fica sem o
+ * botao de ouvir.
+ */
+export function asDeck(value: unknown): Deck | null {
+  if (!isObject(value)) return null;
+
+  const base = asSyncable(value);
+  const name = asText(value.name);
+  const color = asText(value.color);
+  const order = asNumber(value.order);
+  const subjectId = optionalText(value.subjectId);
+  const newPerDay = asNumber(value.newPerDay);
+
+  if (!base || name === null || name.trim() === '' || color === null) return null;
+  if (order === null) return null;
+  // Baralho solto e normal; `subjectId` que exista e nao seja texto, nao.
+  if (subjectId === undefined || subjectId === '') return null;
+
+  return {
+    ...base,
+    name,
+    color,
+    icon: asText(value.icon) ?? '',
+    subjectId,
+    newPerDay: clampNewPerDay(newPerDay ?? DEFAULT_NEW_PER_DAY),
+    order,
+    language: asDeckLanguage(value.language),
   };
 }
 
@@ -329,24 +367,32 @@ export function asCardChoices(value: unknown): CardChoice[] {
  * antes desta versao continua abrindo. Cartao que **diz** ser de multipla
  * escolha mas chega sem alternativas, ou com a correta apontando para o nada,
  * e recusado: mostra-lo seria uma pergunta sem resposta possivel.
+ *
+ * O `fallbackDeckId` e para onde vai o cartao que chega **sem baralho**: e o
+ * caso de todo backup feito antes dos baralhos existirem. Recusar esses
+ * cartoes perderia o estudo de quem abriu um arquivo antigo, e inventar um id
+ * aqui criaria um cartao apontando para um baralho que nao esta no banco -
+ * entao quem chama garante o baralho de destino e passa o id dele.
  */
-export function asCard(value: unknown): Card | null {
+export function asCard(value: unknown, fallbackDeckId: string): Card | null {
   if (!isObject(value)) return null;
 
   const base = asSyncable(value);
   const fsrs = asFsrsState(value);
   const front = asText(value.front);
   const back = asText(value.back);
-  const subjectId = optionalText(value.subjectId);
+  const deckId = optionalText(value.deckId);
+  const pairId = optionalText(value.pairId);
   const suspendedAt = asStamp(value.suspendedAt ?? null);
 
   if (!base || fsrs === null || front === null || back === null) return null;
-  // Cartao sem materia e normal; `subjectId` que exista e nao seja texto, nao.
-  if (subjectId === undefined || subjectId === '') return null;
+  // Texto que nao e texto e arquivo estragado; ausente e arquivo antigo.
+  if (deckId === undefined || pairId === undefined) return null;
   // Cartao sem pergunta ou sem resposta nao e cartao. "So espaco" tambem nao.
   if (isBlankCardText(front) || isBlankCardText(back)) return null;
   if (suspendedAt === undefined) return null;
 
+  const deck = deckId === null || deckId === '' ? fallbackDeckId : deckId;
   const kind: CardKind = value.kind === 'choice' ? 'choice' : 'basic';
   const explanation = asText(value.explanation) ?? '';
 
@@ -354,7 +400,7 @@ export function asCard(value: unknown): Card | null {
     return {
       ...base,
       ...fsrs,
-      subjectId,
+      deckId: deck,
       front,
       back,
       kind,
@@ -363,6 +409,7 @@ export function asCard(value: unknown): Card | null {
       shuffleChoices: true,
       explanation,
       suspendedAt,
+      pairId,
     };
   }
 
@@ -376,7 +423,7 @@ export function asCard(value: unknown): Card | null {
   return {
     ...base,
     ...fsrs,
-    subjectId,
+    deckId: deck,
     front,
     back,
     kind,
@@ -386,6 +433,7 @@ export function asCard(value: unknown): Card | null {
     shuffleChoices: value.shuffleChoices !== false,
     explanation,
     suspendedAt,
+    pairId,
   };
 }
 
