@@ -183,10 +183,10 @@ export function TsvCard() {
                 {plural(pending.skipped, 'linha', 'linhas')} sem frente e verso vão ser ignoradas.
               </li>
             ) : null}
-            {pending.preview.newSubjects.length > 0 ? (
+            {pending.preview.newDecks.length > 0 ? (
               <li>
-                {plural(pending.preview.newSubjects.length, 'matéria nova', 'matérias novas')} vão
-                ser criadas: {pending.preview.newSubjects.join(', ')}.
+                {plural(pending.preview.newDecks.length, 'baralho novo', 'baralhos novos')} vão ser
+                criados: {pending.preview.newDecks.join(', ')}.
               </li>
             ) : null}
           </ul>
