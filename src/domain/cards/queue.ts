@@ -5,6 +5,13 @@
  * "Vencido hoje" quer dizer vencimento antes da meia-noite que fecha o dia, e
  * nao antes deste instante: um cartao marcado para hoje as 23h aparece na
  * sessao da manha. E a mesma regra das revisoes agendadas (`db/reviews.ts`).
+ *
+ * **O limite de cartoes novos e por baralho.** Quem chama diz quais baralhos
+ * estao em jogo, e e isso que faz "revisar so o de Inglês" e "revisar tudo"
+ * serem a mesma funcao: na primeira entra um baralho, na segunda entram todos,
+ * e no segundo caso os limites se somam naturalmente, porque cada baralho gasta
+ * o seu. Cartao de um baralho que nao esta na lista nao entra na fila nem na
+ * conta.
  */
 import { shiftDay, startOfDay } from '../time.ts';
 import { CARD_NEW } from '../types.ts';
@@ -13,12 +20,20 @@ import type { CardState } from '../types.ts';
 /** O que a fila precisa saber de um cartao. */
 export interface QueueCard {
   id: string;
+  deckId: string;
   due: number;
   state: CardState;
   createdAt: number;
   deletedAt: number | null;
   /** Cartao fora das revisoes ate ser reativado. */
   suspendedAt: number | null;
+}
+
+/** O que a fila precisa saber de um baralho. */
+export interface DeckLimit {
+  id: string;
+  /** Limite de cartoes novos por dia deste baralho. */
+  newPerDay: number;
 }
 
 /**
@@ -82,6 +97,11 @@ export function postponedDue(now: number): number {
  * em estado "novo"; respostas repetidas do mesmo cartao contam uma vez.
  */
 export function countIntroducedToday(logs: readonly QueueLog[], now: number): number {
+  return introducedIds(logs, now).size;
+}
+
+/** Os ids dos cartoes que entraram hoje. */
+function introducedIds(logs: readonly QueueLog[], now: number): Set<string> {
   const dayStart = startOfDay(now);
   const dayEnd = dueCutoff(now);
   const ids = new Set<string>();
@@ -92,21 +112,67 @@ export function countIntroducedToday(logs: readonly QueueLog[], now: number): nu
     ids.add(log.cardId);
   }
 
-  return ids.size;
+  return ids;
+}
+
+/**
+ * Quantos novos entraram hoje em cada baralho.
+ *
+ * A resposta vem do historico cruzado com os cartoes, porque o historico nao
+ * guarda baralho: ele guarda o cartao, e o baralho e do cartao. Guardar o
+ * baralho na resposta tambem significaria mentir sobre o passado no dia em que
+ * o cartao mudasse de baralho.
+ *
+ * `cards` pode (e deve) incluir os excluidos: um cartao introduzido hoje e
+ * excluido em seguida gastou a vaga do dia de todo jeito.
+ */
+export function countIntroducedByDeck(
+  logs: readonly QueueLog[],
+  cards: readonly QueueCard[],
+  now: number,
+): Map<string, number> {
+  const deckOf = new Map(cards.map((card) => [card.id, card.deckId]));
+  const counts = new Map<string, number>();
+
+  for (const id of introducedIds(logs, now)) {
+    const deckId = deckOf.get(id);
+    if (deckId === undefined) continue;
+
+    counts.set(deckId, (counts.get(deckId) ?? 0) + 1);
+  }
+
+  return counts;
 }
 
 export interface QueueInput<T extends QueueCard> {
   cards: readonly T[];
   now: number;
-  /** Limite de cartoes novos por dia (dos Ajustes). */
-  newPerDay: number;
-  /** Quantos novos ja entraram hoje. */
-  introducedToday: number;
+  /** Os baralhos em jogo, cada um com o seu limite de novos. */
+  decks: readonly DeckLimit[];
+  /** Quantos novos ja entraram hoje em cada baralho. */
+  introducedByDeck: ReadonlyMap<string, number>;
 }
 
 /** Quantos cartoes novos ainda cabem hoje. */
 export function newCardsRoom(newPerDay: number, introducedToday: number): number {
   return Math.max(0, newPerDay - introducedToday);
+}
+
+/** Quanta vaga de cartao novo cada baralho ainda tem hoje. */
+function roomByDeck<T extends QueueCard>(input: QueueInput<T>): Map<string, number> {
+  const room = new Map<string, number>();
+
+  for (const deck of input.decks) {
+    room.set(deck.id, newCardsRoom(deck.newPerDay, input.introducedByDeck.get(deck.id) ?? 0));
+  }
+
+  return room;
+}
+
+/** Os cartoes que pertencem aos baralhos em jogo. */
+function inScope<T extends QueueCard>(input: QueueInput<T>): T[] {
+  const ids = new Set(input.decks.map((deck) => deck.id));
+  return input.cards.filter((card) => ids.has(card.deckId));
 }
 
 /**
@@ -118,14 +184,24 @@ export function newCardsRoom(newPerDay: number, introducedToday: number): number
  * Cartao novo pode esperar amanha; cartao esquecido, nao.
  */
 export function buildReviewQueue<T extends QueueCard>(input: QueueInput<T>): T[] {
-  const due = input.cards
+  const scoped = inScope(input);
+
+  const due = scoped
     .filter((card) => isCardDue(card, input.now))
     .sort((a, b) => a.due - b.due || a.createdAt - b.createdAt);
 
-  const fresh = input.cards
+  const room = roomByDeck(input);
+  const fresh: T[] = [];
+
+  for (const card of scoped
     .filter((card) => isCardNew(card, input.now))
-    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-    .slice(0, newCardsRoom(input.newPerDay, input.introducedToday));
+    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))) {
+    const left = room.get(card.deckId) ?? 0;
+    if (left <= 0) continue;
+
+    room.set(card.deckId, left - 1);
+    fresh.push(card);
+  }
 
   return [...due, ...fresh];
 }
@@ -141,17 +217,59 @@ export interface QueueCounts {
   held: number;
 }
 
-/** A conta da fila, sem montar a fila. */
-export function queueCounts<T extends QueueCard>(input: QueueInput<T>): QueueCounts {
-  const due = input.cards.filter((card) => isCardDue(card, input.now)).length;
-  const freshAll = input.cards.filter((card) => isCardNew(card, input.now)).length;
-  const room = newCardsRoom(input.newPerDay, input.introducedToday);
-  const fresh = Math.min(freshAll, room);
+const EMPTY_COUNTS: QueueCounts = { due: 0, fresh: 0, total: 0, held: 0 };
 
-  return { due, fresh, total: due + fresh, held: freshAll - fresh };
+/** A conta de cada baralho, sem montar a fila. */
+export function queueCountsByDeck<T extends QueueCard>(
+  input: QueueInput<T>,
+): Map<string, QueueCounts> {
+  const room = roomByDeck(input);
+  const counts = new Map<string, QueueCounts>();
+
+  for (const deck of input.decks) counts.set(deck.id, { ...EMPTY_COUNTS });
+
+  for (const card of inScope(input)) {
+    const current = counts.get(card.deckId);
+    if (current === undefined) continue;
+
+    if (isCardDue(card, input.now)) {
+      current.due += 1;
+      continue;
+    }
+
+    if (!isCardNew(card, input.now)) continue;
+
+    const left = room.get(card.deckId) ?? 0;
+
+    if (left > 0) {
+      room.set(card.deckId, left - 1);
+      current.fresh += 1;
+    } else {
+      current.held += 1;
+    }
+  }
+
+  for (const value of counts.values()) value.total = value.due + value.fresh;
+
+  return counts;
 }
 
-/** Quantos cartoes existem (o numero que a tela da materia mostra). */
+/** A conta somada dos baralhos em jogo. */
+export function queueCounts<T extends QueueCard>(input: QueueInput<T>): QueueCounts {
+  const total = { ...EMPTY_COUNTS };
+
+  for (const counts of queueCountsByDeck(input).values()) {
+    total.due += counts.due;
+    total.fresh += counts.fresh;
+    total.held += counts.held;
+  }
+
+  total.total = total.due + total.fresh;
+
+  return total;
+}
+
+/** Quantos cartoes existem (o numero que a tela do baralho mostra). */
 export function countActiveCards(cards: readonly { deletedAt: number | null }[]): number {
   return cards.filter((card) => card.deletedAt === null).length;
 }

@@ -40,11 +40,16 @@ export function cardFrontKey(front: string): string {
   return normalizeCardText(front).toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
 }
 
-/** Chave de um cartao dentro de uma materia (ou de "sem materia"). */
-export function cardKey(subjectId: string | null, front: string): string {
+/**
+ * Chave de um cartao dentro de um baralho.
+ *
+ * E por baralho, e nao por materia: dois baralhos ligados a mesma materia sao
+ * grupos independentes, e a mesma pergunta pode (e costuma) existir nos dois.
+ */
+export function cardKey(deckId: string, front: string): string {
   // O \u0000 separa os dois pedacos: ele nao aparece em texto digitado, entao
-  // nao existe materia que, juntada com a frente, imite a chave de outra.
-  return `${subjectId ?? ''}\u0000${cardFrontKey(front)}`;
+  // nao existe baralho que, juntado com a frente, imite a chave de outro.
+  return `${deckId}\u0000${cardFrontKey(front)}`;
 }
 
 export type CardSegmentKind = 'text' | 'code';

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildReviewQueue,
   countActiveCards,
+  countIntroducedByDeck,
   countIntroducedToday,
   dueCutoff,
   isCardDue,
@@ -9,23 +10,39 @@ import {
   newCardsRoom,
   postponedDue,
   queueCounts,
+  queueCountsByDeck,
 } from './queue.ts';
-import type { QueueCard, QueueLog } from './queue.ts';
+import type { DeckLimit, QueueCard, QueueInput, QueueLog } from './queue.ts';
 import { CARD_NEW, CARD_RELEARNING, CARD_REVIEW } from '../types.ts';
 import { DAY_MS, shiftDay, startOfDay } from '../time.ts';
 
 const NOW = new Date(2026, 11, 8, 14, 30).getTime();
 const TODAY = startOfDay(NOW);
+const DECK = 'baralho-1';
 
 function card(id: string, patch: Partial<QueueCard> = {}): QueueCard {
   return {
     id,
+    deckId: DECK,
     due: NOW,
     state: CARD_REVIEW,
     createdAt: NOW - DAY_MS,
     deletedAt: null,
     suspendedAt: null,
     ...patch,
+  };
+}
+
+/** A entrada da fila com um baralho so, que e o caso da maioria dos testes. */
+function input(
+  cards: readonly QueueCard[],
+  patch: { newPerDay?: number; introduced?: number; decks?: DeckLimit[] } = {},
+): QueueInput<QueueCard> {
+  return {
+    cards,
+    now: NOW,
+    decks: patch.decks ?? [{ id: DECK, newPerDay: patch.newPerDay ?? 20 }],
+    introducedByDeck: new Map([[DECK, patch.introduced ?? 0]]),
   };
 }
 
@@ -84,6 +101,41 @@ describe('countIntroducedToday', () => {
   });
 });
 
+describe('countIntroducedByDeck', () => {
+  function log(cardId: string, patch: Partial<QueueLog> = {}): QueueLog {
+    return { cardId, reviewedAt: NOW, state: CARD_NEW, ...patch };
+  }
+
+  it('separa a conta de hoje por baralho', () => {
+    const cards = [
+      card('a', { deckId: 'ingles' }),
+      card('b', { deckId: 'ingles' }),
+      card('c', { deckId: 'cs50' }),
+    ];
+    const counts = countIntroducedByDeck([log('a'), log('b'), log('c')], cards, NOW);
+
+    expect(counts.get('ingles')).toBe(2);
+    expect(counts.get('cs50')).toBe(1);
+  });
+
+  it('conta o cartao que foi excluido depois de entrar hoje', () => {
+    // Ele gastou a vaga do dia de todo jeito.
+    const cards = [card('a', { deckId: 'ingles', deletedAt: NOW })];
+
+    expect(countIntroducedByDeck([log('a')], cards, NOW).get('ingles')).toBe(1);
+  });
+
+  it('ignora resposta de um cartao que nao esta na lista', () => {
+    expect(countIntroducedByDeck([log('fantasma')], [], NOW).size).toBe(0);
+  });
+
+  it('nao conta ontem', () => {
+    const cards = [card('a', { deckId: 'ingles' })];
+
+    expect(countIntroducedByDeck([log('a', { reviewedAt: TODAY - 1 })], cards, NOW).size).toBe(0);
+  });
+});
+
 describe('newCardsRoom', () => {
   it('nunca fica negativo', () => {
     expect(newCardsRoom(20, 0)).toBe(20);
@@ -104,7 +156,7 @@ describe('buildReviewQueue', () => {
   ];
 
   it('poe os vencidos primeiro, do mais atrasado ao menos', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const queue = buildReviewQueue(input(cards));
 
     expect(queue.map((item) => item.id)).toEqual([
       'vencido-antigo',
@@ -115,29 +167,100 @@ describe('buildReviewQueue', () => {
   });
 
   it('corta os novos no limite do dia, sem mexer nos vencidos', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 1, introducedToday: 0 });
+    const queue = buildReviewQueue(input(cards, { newPerDay: 1 }));
 
     expect(queue.map((item) => item.id)).toEqual(['vencido-antigo', 'vencido-hoje', 'novo-1']);
   });
 
   it('nao traz cartao novo quando o limite do dia ja foi usado', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 20 });
+    const queue = buildReviewQueue(input(cards, { introduced: 20 }));
 
     expect(queue.map((item) => item.id)).toEqual(['vencido-antigo', 'vencido-hoje']);
   });
 
   it('com limite zero, so revisa o que esta vencido', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 0, introducedToday: 0 });
-
-    expect(queue).toHaveLength(2);
+    expect(buildReviewQueue(input(cards, { newPerDay: 0 }))).toHaveLength(2);
   });
 
   it('nao devolve fila nenhuma quando nada vence', () => {
+    const queue = buildReviewQueue(input([card('amanha', { due: shiftDay(TODAY, 1) })]));
+
+    expect(queue).toEqual([]);
+  });
+});
+
+describe('a fila escolhe baralhos', () => {
+  const cards = [
+    card('ingles-vencido', { deckId: 'ingles' }),
+    card('ingles-novo', { deckId: 'ingles', state: CARD_NEW }),
+    card('cs50-vencido', { deckId: 'cs50' }),
+    card('cs50-novo', { deckId: 'cs50', state: CARD_NEW }),
+  ];
+
+  const both: DeckLimit[] = [
+    { id: 'ingles', newPerDay: 20 },
+    { id: 'cs50', newPerDay: 20 },
+  ];
+
+  it('revisar um baralho so nao traz cartao do outro', () => {
     const queue = buildReviewQueue({
-      cards: [card('amanha', { due: shiftDay(TODAY, 1) })],
+      cards,
       now: NOW,
-      newPerDay: 20,
-      introducedToday: 0,
+      decks: [{ id: 'ingles', newPerDay: 20 }],
+      introducedByDeck: new Map(),
+    });
+
+    expect(queue.map((item) => item.id).sort()).toEqual(['ingles-novo', 'ingles-vencido']);
+  });
+
+  it('revisar tudo traz os dois', () => {
+    const queue = buildReviewQueue({
+      cards,
+      now: NOW,
+      decks: both,
+      introducedByDeck: new Map(),
+    });
+
+    expect(queue).toHaveLength(4);
+  });
+
+  it('cada baralho gasta o seu limite de novos', () => {
+    // O limite de um nao tira a vaga do outro: em "Revisar tudo" eles somam.
+    const queue = buildReviewQueue({
+      cards,
+      now: NOW,
+      decks: [
+        { id: 'ingles', newPerDay: 0 },
+        { id: 'cs50', newPerDay: 1 },
+      ],
+      introducedByDeck: new Map(),
+    });
+
+    expect(queue.map((item) => item.id).sort()).toEqual([
+      'cs50-novo',
+      'cs50-vencido',
+      'ingles-vencido',
+    ]);
+  });
+
+  it('o que ja entrou hoje num baralho nao afeta o outro', () => {
+    const queue = buildReviewQueue({
+      cards,
+      now: NOW,
+      decks: both,
+      introducedByDeck: new Map([['ingles', 20]]),
+    });
+
+    expect(queue.map((item) => item.id)).toContain('cs50-novo');
+    expect(queue.map((item) => item.id)).not.toContain('ingles-novo');
+  });
+
+  it('cartao de um baralho que nao existe mais nao entra na fila', () => {
+    const queue = buildReviewQueue({
+      cards: [card('orfao', { deckId: 'excluido' })],
+      now: NOW,
+      decks: both,
+      introducedByDeck: new Map(),
     });
 
     expect(queue).toEqual([]);
@@ -155,19 +278,58 @@ describe('queueCounts', () => {
   ];
 
   it('bate com o tamanho da fila', () => {
-    const input = { cards, now: NOW, newPerDay: 2, introducedToday: 0 };
+    const value = input(cards, { newPerDay: 2 });
 
-    expect(queueCounts(input)).toEqual({ due: 2, fresh: 2, total: 4, held: 1 });
-    expect(buildReviewQueue(input)).toHaveLength(4);
+    expect(queueCounts(value)).toEqual({ due: 2, fresh: 2, total: 4, held: 1 });
+    expect(buildReviewQueue(value)).toHaveLength(4);
   });
 
   it('mostra quantos novos ficaram para outro dia', () => {
-    expect(queueCounts({ cards, now: NOW, newPerDay: 0, introducedToday: 0 })).toEqual({
+    expect(queueCounts(input(cards, { newPerDay: 0 }))).toEqual({
       due: 2,
       fresh: 0,
       total: 2,
       held: 3,
     });
+  });
+
+  it('e a soma dos baralhos', () => {
+    const value: QueueInput<QueueCard> = {
+      cards: [
+        card('a', { deckId: 'ingles' }),
+        card('b', { deckId: 'cs50' }),
+        card('c', { deckId: 'cs50', state: CARD_NEW }),
+      ],
+      now: NOW,
+      decks: [
+        { id: 'ingles', newPerDay: 20 },
+        { id: 'cs50', newPerDay: 20 },
+      ],
+      introducedByDeck: new Map(),
+    };
+
+    expect(queueCounts(value)).toEqual({ due: 2, fresh: 1, total: 3, held: 0 });
+  });
+});
+
+describe('queueCountsByDeck', () => {
+  it('da a conta de cada baralho, e do vazio tambem', () => {
+    const counts = queueCountsByDeck({
+      cards: [
+        card('a', { deckId: 'ingles' }),
+        card('b', { deckId: 'ingles', state: CARD_NEW }),
+        card('c', { deckId: 'ingles', state: CARD_NEW }),
+      ],
+      now: NOW,
+      decks: [
+        { id: 'ingles', newPerDay: 1 },
+        { id: 'vazio', newPerDay: 20 },
+      ],
+      introducedByDeck: new Map(),
+    });
+
+    expect(counts.get('ingles')).toEqual({ due: 1, fresh: 1, total: 2, held: 1 });
+    expect(counts.get('vazio')).toEqual({ due: 0, fresh: 0, total: 0, held: 0 });
   });
 });
 
@@ -181,33 +343,27 @@ describe('countActiveCards', () => {
 
 describe('cartao suspenso', () => {
   it('nao entra na fila, nem vencido nem novo', () => {
-    const queue = buildReviewQueue({
-      cards: [
+    const queue = buildReviewQueue(
+      input([
         card('vencido', { suspendedAt: NOW }),
         card('novo', { state: CARD_NEW, suspendedAt: NOW }),
         card('ativo'),
-      ],
-      now: NOW,
-      newPerDay: 20,
-      introducedToday: 0,
-    });
+      ]),
+    );
 
     expect(queue.map((c) => c.id)).toEqual(['ativo']);
   });
 
   it('tambem some da conta de hoje', () => {
-    const counts = queueCounts({
-      cards: [card('a', { suspendedAt: NOW }), card('b', { state: CARD_NEW, suspendedAt: NOW })],
-      now: NOW,
-      newPerDay: 20,
-      introducedToday: 0,
-    });
+    const counts = queueCounts(
+      input([card('a', { suspendedAt: NOW }), card('b', { state: CARD_NEW, suspendedAt: NOW })]),
+    );
 
     expect(counts).toEqual({ due: 0, fresh: 0, total: 0, held: 0 });
   });
 
   it('continua existindo na lista de cartoes', () => {
-    // Suspender nao e excluir: o cartao segue contando na tela da materia.
+    // Suspender nao e excluir: o cartao segue contando na tela do baralho.
     expect(countActiveCards([{ deletedAt: null }])).toBe(1);
   });
 

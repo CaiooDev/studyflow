@@ -44,10 +44,9 @@ describe('cardFrontKey / cardKey', () => {
     expect(cardFrontKey('calculo')).not.toBe(cardFrontKey('cálculo'));
   });
 
-  it('separa a materia da frente', () => {
-    expect(cardKey('s1', 'malloc')).not.toBe(cardKey('s2', 'malloc'));
-    expect(cardKey(null, 'malloc')).not.toBe(cardKey('s1', 'malloc'));
-    expect(cardKey('s1', 'Malloc')).toBe(cardKey('s1', 'malloc'));
+  it('separa o baralho da frente', () => {
+    expect(cardKey('d1', 'malloc')).not.toBe(cardKey('d2', 'malloc'));
+    expect(cardKey('d1', 'Malloc')).toBe(cardKey('d1', 'malloc'));
   });
 });
 

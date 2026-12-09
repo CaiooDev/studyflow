@@ -10,6 +10,7 @@ import type { SyncState } from '../domain/types.ts';
 import type {
   ActiveTimer,
   Card,
+  Deck,
   Lesson,
   QuestionLog,
   ScheduledReview,
@@ -20,7 +21,8 @@ import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import { sortByNewest } from './sessions.ts';
 import { shiftDay } from '../domain/time.ts';
 import { activeInOrder, computeProgress, type Progress } from '../domain/subjects.ts';
-import { buildQueue, type CardQueue } from './cards.ts';
+import { decksOfSubject, deckStateCounts, type DeckStateCounts } from '../domain/decks.ts';
+import { buildDecksOverview, buildQueue, type CardQueue, type DecksOverview } from './cards.ts';
 
 export interface SubjectWithProgress {
   subject: Subject;
@@ -171,48 +173,110 @@ export function usePlanData(weekStart: number, todayStart: number): PlanData | u
 // ------------------------------------------------------------------ cartoes
 
 /**
- * A fila de cartoes do dia e a conta dela.
+ * A fila do dia, refeita sozinha a cada gravacao.
  *
  * `dayStart` e a meia-noite de hoje, e nao o instante: tudo que a fila
  * pergunta ("vence antes do fim do dia?", "quantos novos entraram hoje?") e
  * por dia de calendario, entao passar o relogio aqui refaria a consulta a cada
  * minuto sem mudar uma virgula do resultado.
+ *
+ * `deckIds` escolhe os baralhos; ausente, sao todos (o "Revisar tudo"). O
+ * limite de cartoes novos sai de cada baralho, e nao dos Ajustes: la fica
+ * apenas o padrao com que um baralho novo nasce.
  */
-export function useCardQueue(newPerDay: number, dayStart: number): CardQueue | undefined {
-  return useLiveQuery(() => buildQueue({ now: dayStart, newPerDay }), [newPerDay, dayStart]);
+export function useCardQueue(dayStart: number, deckIds?: readonly string[]): CardQueue | undefined {
+  const key = deckIds === undefined ? '' : [...deckIds].sort().join(',');
+
+  return useLiveQuery(
+    () => buildQueue(deckIds === undefined ? { now: dayStart } : { now: dayStart, deckIds }),
+    [dayStart, key],
+  );
 }
 
-export interface CardWithSubject {
-  card: Card;
-  /** null quando o cartao nao tem materia, ou a materia foi excluida. */
-  subject: Subject | null;
+/** Os baralhos com o "X para hoje" de cada um, que e a aba Revisar. */
+export function useDecksOverview(dayStart: number): DecksOverview | undefined {
+  return useLiveQuery(() => buildDecksOverview(dayStart), [dayStart]);
 }
 
-/** Cartoes ativos, do mais novo para o mais antigo, com a materia de cada um. */
-export function useCardsWithSubject(): CardWithSubject[] | undefined {
+/** Baralhos ativos, na ordem da lista. */
+export function useDecks(): Deck[] | undefined {
+  return useLiveQuery(async () => activeInOrder(await db.decks.toArray()), []);
+}
+
+/** Um baralho. `null` = nao existe (ou foi excluido). */
+export function useDeck(id: string | undefined): Deck | null | undefined {
   return useLiveQuery(async () => {
-    const [allCards, allSubjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
+    if (!id) return null;
 
-    const subjectsById = new Map(allSubjects.map((subject) => [subject.id, subject]));
+    const deck = await db.decks.get(id);
+    return deck && deck.deletedAt === null ? deck : null;
+  }, [id]);
+}
+
+export interface DeckCards {
+  cards: Card[];
+  counts: DeckStateCounts;
+}
+
+/** Os cartoes de um baralho, com a conta de cada fase. */
+export function useDeckCards(deckId: string | undefined): DeckCards | undefined {
+  return useLiveQuery(async () => {
+    if (!deckId) return { cards: [], counts: deckStateCounts([]) };
+
+    const all = await db.cards.where('deckId').equals(deckId).toArray();
+
+    return {
+      cards: all
+        .filter((card) => card.deletedAt === null)
+        .sort((a, b) => b.createdAt - a.createdAt),
+      counts: deckStateCounts(all),
+    };
+  }, [deckId]);
+}
+
+export interface CardWithDeck {
+  card: Card;
+  /** null quando o baralho do cartao foi excluido. */
+  deck: Deck | null;
+}
+
+/** Cartoes ativos, do mais novo para o mais antigo, com o baralho de cada um. */
+export function useCardsWithDeck(): CardWithDeck[] | undefined {
+  return useLiveQuery(async () => {
+    const [allCards, allDecks] = await Promise.all([db.cards.toArray(), db.decks.toArray()]);
+
+    const decksById = new Map(allDecks.map((deck) => [deck.id, deck]));
 
     return allCards
       .filter((card) => card.deletedAt === null)
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((card) => {
-        const subject = card.subjectId ? subjectsById.get(card.subjectId) : undefined;
-        return { card, subject: subject && subject.deletedAt === null ? subject : null };
+        const deck = decksById.get(card.deckId);
+        return { card, deck: deck && deck.deletedAt === null ? deck : null };
       });
   }, []);
 }
 
-/** Cartoes ativos de uma materia, do mais novo para o mais antigo. */
+/**
+ * Os cartoes de uma materia: os que estao nos baralhos ligados a ela.
+ *
+ * A materia de um cartao e a materia do baralho dele - o cartao nao guarda
+ * materia nenhuma. Por isso a consulta passa pelos baralhos, e nao por um
+ * indice de `subjectId` em `cards`, que nao existe mais.
+ */
 export function useSubjectCards(subjectId: string | undefined): Card[] | undefined {
   return useLiveQuery(async () => {
     if (!subjectId) return [];
 
-    const cards = await db.cards.where('subjectId').equals(subjectId).toArray();
+    const decks = decksOfSubject(await db.decks.toArray(), subjectId);
+    if (decks.length === 0) return [];
 
-    return cards
+    const lists = await Promise.all(
+      decks.map((deck) => db.cards.where('deckId').equals(deck.id).toArray()),
+    );
+
+    return lists
+      .flat()
       .filter((card) => card.deletedAt === null)
       .sort((a, b) => b.createdAt - a.createdAt);
   }, [subjectId]);

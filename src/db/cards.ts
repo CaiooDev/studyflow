@@ -11,24 +11,32 @@
  * - **o historico nunca e alterado nem excluido**. Ele so cresce.
  */
 import { db } from './db.ts';
+import { ensureDefaultDeck } from './decks.ts';
 import { createId, now } from './ids.ts';
-import type { Card, CardChoice, CardRating, ReviewLog, Subject } from '../domain/types.ts';
+import type { Card, CardChoice, CardRating, Deck, ReviewLog } from '../domain/types.ts';
 import {
   basicCardFields,
   buildReviewQueue,
-  cardKey,
-  countIntroducedToday,
+  countIntroducedByDeck,
   gradeCard,
-  missingSubjectNames,
+  missingDeckNames,
   newCardState,
   normalizeCardText,
   planTsvImport,
   queueCounts,
+  queueCountsByDeck,
   toTsv,
 } from '../domain/cards/index.ts';
 import type { QueueCounts, TsvFlavor, TsvImportPlan, TsvRow } from '../domain/cards/index.ts';
-import { DEFAULT_CARD_RETENTION, DEFAULT_NEW_PER_DAY } from '../domain/cards/settings.ts';
-import { nextOrder, suggestColor, normalizeName } from '../domain/subjects.ts';
+import { DEFAULT_CARD_RETENTION } from '../domain/cards/settings.ts';
+import {
+  DEFAULT_DECK_NAME,
+  findDeckByName,
+  normalizeDeckName,
+  suggestDeckColor,
+} from '../domain/decks.ts';
+import { clampNewPerDay, DEFAULT_NEW_PER_DAY } from '../domain/cards/settings.ts';
+import { nextOrder } from '../domain/subjects.ts';
 import { startOfDay } from '../domain/time.ts';
 import { dueCutoff, postponedDue } from '../domain/cards/queue.ts';
 
@@ -39,10 +47,11 @@ export async function listCards(): Promise<Card[]> {
   return all.filter((card) => card.deletedAt === null).sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** Cartoes ativos de uma materia (ou de "sem materia", com `null`). */
-export async function listCardsBySubject(subjectId: string | null): Promise<Card[]> {
-  const all = await listCards();
-  return all.filter((card) => card.subjectId === subjectId);
+/** Cartoes ativos de um baralho, do mais novo para o mais antigo. */
+export async function listCardsByDeck(deckId: string): Promise<Card[]> {
+  const cards = await db.cards.where('deckId').equals(deckId).toArray();
+
+  return cards.filter((card) => card.deletedAt === null).sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function getCard(id: string): Promise<Card | undefined> {
@@ -51,7 +60,7 @@ export async function getCard(id: string): Promise<Card | undefined> {
 }
 
 export interface CardInput {
-  subjectId: string | null;
+  deckId: string;
   front: string;
   back: string;
   /** Preenchidos so no cartao de multipla escolha. */
@@ -59,6 +68,8 @@ export interface CardInput {
   correctChoiceId?: string | null;
   shuffleChoices?: boolean;
   explanation?: string;
+  /** Cria tambem o cartao invertido (verso na frente), ligado a este. */
+  withReverse?: boolean;
 }
 
 /** Os campos de tipo de um cartao, a partir do que a tela mandou. */
@@ -78,25 +89,70 @@ function kindFields(input: CardInput) {
   };
 }
 
-/** Cria um cartao. Ele nasce vencendo na hora, pronto para a proxima sessao. */
+/**
+ * Cria um cartao. Ele nasce vencendo na hora, pronto para a proxima sessao.
+ *
+ * Com `withReverse`, nasce tambem o cartao invertido (o verso na frente),
+ * ligado a este pelo `pairId`. Sao **dois cartoes de verdade**, cada um com o
+ * seu estado de FSRS: saber ingles->portugues nao e saber o contrario, e um
+ * agendamento so faria o app marcar a revisao errada para os dois. So faz
+ * sentido em cartao de frente e verso - inverter uma multipla escolha nao quer
+ * dizer nada, e por isso a chave nem aparece nesse tipo.
+ */
 export async function createCard(input: CardInput): Promise<string> {
   const timestamp = now();
   const id = createId();
+  const front = normalizeCardText(input.front);
+  const back = normalizeCardText(input.back);
+  const kind = kindFields(input);
+  const reverse = input.withReverse === true && kind.kind === 'basic';
+  const pairId = reverse ? createId() : null;
 
-  await db.cards.add({
-    id,
-    subjectId: input.subjectId,
-    front: normalizeCardText(input.front),
-    back: normalizeCardText(input.back),
-    ...kindFields(input),
-    ...newCardState(timestamp),
+  const base = {
+    deckId: input.deckId,
+    ...kind,
     suspendedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
     deletedAt: null,
+  };
+
+  await db.transaction('rw', db.cards, async () => {
+    await db.cards.add({
+      ...base,
+      id,
+      front,
+      back,
+      ...newCardState(timestamp),
+      pairId,
+    });
+
+    if (!reverse) return;
+
+    await db.cards.add({
+      ...base,
+      id: createId(),
+      front: back,
+      back: front,
+      ...newCardState(timestamp),
+      pairId,
+    });
   });
 
   return id;
+}
+
+/** O cartao invertido deste, se existir. */
+export async function findPairedCard(card: Card): Promise<Card | undefined> {
+  if (card.pairId === null) return undefined;
+
+  // `pairId` nao e indexado (ele e null na maioria dos cartoes, e o IndexedDB
+  // nao indexa null), entao a busca e em memoria - e a tabela e pequena.
+  const all = await db.cards.toArray();
+
+  return all.find(
+    (other) => other.id !== card.id && other.pairId === card.pairId && other.deletedAt === null,
+  );
 }
 
 /**
@@ -109,7 +165,7 @@ export async function updateCard(id: string, changes: Partial<CardInput>): Promi
 
   if (changes.front !== undefined) patch.front = normalizeCardText(changes.front);
   if (changes.back !== undefined) patch.back = normalizeCardText(changes.back);
-  if (changes.subjectId !== undefined) patch.subjectId = changes.subjectId;
+  if (changes.deckId !== undefined) patch.deckId = changes.deckId;
 
   // O tipo so e mexido quando a tela manda alternativas - e ela sempre manda
   // as duas coisas juntas, porque o formulario conhece o cartao inteiro.
@@ -117,7 +173,7 @@ export async function updateCard(id: string, changes: Partial<CardInput>): Promi
     Object.assign(
       patch,
       kindFields({
-        subjectId: changes.subjectId ?? null,
+        deckId: changes.deckId ?? '',
         front: changes.front ?? '',
         back: changes.back ?? '',
         choices: changes.choices ?? [],
@@ -241,35 +297,128 @@ export interface CardQueue {
   counts: QueueCounts;
 }
 
+export interface QueueOptions {
+  now: number;
+  /**
+   * Quais baralhos revisar. Ausente = todos, que e o "Revisar tudo" - e nele
+   * os limites de novos se somam, porque cada baralho gasta o seu.
+   */
+  deckIds?: readonly string[];
+}
+
+/** Os baralhos em jogo, com o limite de cada um. */
+async function scopedDecks(deckIds?: readonly string[]): Promise<Deck[]> {
+  const all = await db.decks.toArray();
+  const active = all.filter((deck) => deck.deletedAt === null);
+
+  if (deckIds === undefined) return active;
+
+  const wanted = new Set(deckIds);
+  return active.filter((deck) => wanted.has(deck.id));
+}
+
 /** Monta a fila do dia: o que esta vencido mais os novos que cabem. */
-export async function buildQueue(options: { now: number; newPerDay?: number }): Promise<CardQueue> {
-  const [cards, logs] = await Promise.all([db.cards.toArray(), listLogsOfDay(options.now)]);
+export async function buildQueue(options: QueueOptions): Promise<CardQueue> {
+  const [cards, decks, logs] = await Promise.all([
+    db.cards.toArray(),
+    scopedDecks(options.deckIds),
+    listLogsOfDay(options.now),
+  ]);
 
   const input = {
     cards,
     now: options.now,
-    newPerDay: options.newPerDay ?? DEFAULT_NEW_PER_DAY,
-    introducedToday: countIntroducedToday(logs, options.now),
+    decks: decks.map((deck) => ({ id: deck.id, newPerDay: deck.newPerDay })),
+    introducedByDeck: countIntroducedByDeck(logs, cards, options.now),
   };
 
   return { cards: buildReviewQueue(input), counts: queueCounts(input) };
 }
 
+export interface DeckOverview {
+  deck: Deck;
+  counts: QueueCounts;
+  /** Quantos cartoes ativos o baralho tem, vencidos ou nao. */
+  cards: number;
+}
+
+export interface DecksOverview {
+  decks: DeckOverview[];
+  /** A soma de todos: e o numero do "Revisar tudo". */
+  total: QueueCounts;
+}
+
+/**
+ * O que a aba Revisar mostra: cada baralho com o seu "X para hoje", e a soma.
+ *
+ * Sai de uma leitura so das duas tabelas, e nao de uma consulta por baralho:
+ * sao poucos registros, e varias consultas em paralelo num IndexedDB de celular
+ * custam mais que varrer o que ja esta na memoria.
+ */
+export async function buildDecksOverview(now: number): Promise<DecksOverview> {
+  const [cards, decks, logs] = await Promise.all([
+    db.cards.toArray(),
+    scopedDecks(),
+    listLogsOfDay(now),
+  ]);
+
+  const input = {
+    cards,
+    now,
+    decks: decks.map((deck) => ({ id: deck.id, newPerDay: deck.newPerDay })),
+    introducedByDeck: countIntroducedByDeck(logs, cards, now),
+  };
+
+  const byDeck = queueCountsByDeck(input);
+
+  const totals = new Map<string, number>();
+  for (const card of cards) {
+    if (card.deletedAt !== null) continue;
+    totals.set(card.deckId, (totals.get(card.deckId) ?? 0) + 1);
+  }
+
+  return {
+    decks: decks.map((deck) => ({
+      deck,
+      counts: byDeck.get(deck.id) ?? { due: 0, fresh: 0, total: 0, held: 0 },
+      cards: totals.get(deck.id) ?? 0,
+    })),
+    total: queueCounts(input),
+  };
+}
+
 // ------------------------------------------------------------------- TSV
 
-/** O arquivo TSV com todos os cartoes ativos. */
-export async function exportCardsTsv(flavor: TsvFlavor = 'studyflow'): Promise<string> {
-  const [cards, subjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
-  const names = new Map(subjects.map((subject) => [subject.id, subject.name]));
+/** Os nomes dos baralhos, para a coluna do arquivo. */
+async function deckNames(): Promise<Map<string, string>> {
+  const decks = await db.decks.toArray();
+  return new Map(decks.map((deck) => [deck.id, deck.name]));
+}
 
-  return toTsv(cards, names, flavor);
+/**
+ * O arquivo TSV dos cartoes ativos: de um baralho, ou de todos.
+ *
+ * Exportar um baralho so e o que permite levar "Inglês" para outro aparelho
+ * sem arrastar o resto do estudo junto.
+ */
+export async function exportCardsTsv(
+  flavor: TsvFlavor = 'studyflow',
+  deckId?: string,
+): Promise<string> {
+  const [cards, names] = await Promise.all([db.cards.toArray(), deckNames()]);
+  const chosen = deckId === undefined ? cards : cards.filter((card) => card.deckId === deckId);
+
+  return toTsv(chosen, names, flavor);
 }
 
 export interface TsvPreview {
   plan: TsvImportPlan;
-  /** Materias que a importacao vai criar, na grafia do arquivo. */
-  newSubjects: string[];
+  /** Baralhos que a importacao vai criar, na grafia do arquivo. */
+  newDecks: string[];
 }
+
+/** Id de mentira do baralho padrao, so para a previa fechar a conta. */
+const PRETEND_DEFAULT = 'novo-padrao';
 
 /**
  * O que a importacao vai fazer, sem gravar nada - e o que a tela mostra antes
@@ -277,28 +426,45 @@ export interface TsvPreview {
  * transacao: entre a previa e o "Importar" o banco pode ter mudado.
  */
 export async function previewCardsTsv(rows: readonly TsvRow[]): Promise<TsvPreview> {
-  const [cards, subjects] = await Promise.all([db.cards.toArray(), db.subjects.toArray()]);
-  const newSubjects = missingSubjectNames(rows, subjects);
+  const [cards, decks] = await Promise.all([db.cards.toArray(), db.decks.toArray()]);
+  const newDecks = missingDeckNames(rows, decks);
 
-  // A previa supoe as materias novas ja criadas, para nenhuma linha aparecer
-  // como "materia nao existe" num arquivo que vai funcionar.
-  const pretend = newSubjects.map((name, index) => ({
+  // A previa supoe os baralhos novos ja criados, para nenhuma linha aparecer
+  // como "baralho nao existe" num arquivo que vai funcionar.
+  const pretend = newDecks.map((name, index) => ({
     id: `novo-${index}`,
     name,
     deletedAt: null,
   }));
 
+  const fallback = defaultDeckForPreview(decks);
+
   return {
-    plan: planTsvImport({ rows, cards, subjects: [...subjects, ...pretend] }),
-    newSubjects,
+    plan: planTsvImport({
+      rows,
+      cards,
+      decks: [...decks, ...pretend],
+      defaultDeckId: fallback,
+    }),
+    newDecks: [
+      ...newDecks,
+      // O "Geral" tambem e um baralho que a importacao pode criar.
+      ...(fallback === PRETEND_DEFAULT ? [DEFAULT_DECK_NAME] : []),
+    ],
   };
+}
+
+/** Qual baralho a previa usa para as linhas sem nome na coluna. */
+function defaultDeckForPreview(decks: readonly Deck[]): string {
+  const existing = findDeckByName(decks, DEFAULT_DECK_NAME);
+  return existing?.id ?? PRETEND_DEFAULT;
 }
 
 export interface TsvImportSummary {
   created: number;
   updated: number;
-  /** Materias criadas automaticamente pela terceira coluna. */
-  subjects: number;
+  /** Baralhos criados automaticamente pela terceira coluna. */
+  decks: number;
   /** Linhas que repetiam outra linha do mesmo arquivo. */
   duplicates: number;
   /** Cartoes que ja existiam exatamente assim. */
@@ -308,52 +474,61 @@ export interface TsvImportSummary {
 /**
  * Grava a importacao de um arquivo TSV, numa transacao so.
  *
- * As materias que faltam sao criadas **antes** do plano, para que toda linha
- * encontre a materia dela e nenhuma fique de fora. Cartao que ja existe com a
- * mesma frente na mesma materia so tem o verso atualizado - o estado do FSRS
+ * Os baralhos que faltam sao criados **antes** do plano, para que toda linha
+ * encontre o baralho dela e nenhuma fique de fora. Cartao que ja existe com a
+ * mesma frente no mesmo baralho so tem o verso atualizado - o estado do FSRS
  * continua o que era, que e o que permite reimportar o glossario corrigido sem
  * perder o historico de revisoes.
  */
 export async function importCardsTsv(rows: readonly TsvRow[]): Promise<TsvImportSummary> {
   const timestamp = now();
 
-  return db.transaction('rw', [db.cards, db.subjects], async () => {
-    const allSubjects = await db.subjects.toArray();
+  // Fora da transacao: `ensureDefaultDeck` abre a sua, e transacao dentro de
+  // transacao no Dexie trava a gravacao.
+  const needsDefault = rows.some((row) => row.deckName === null);
+  const defaultDeckId = needsDefault ? await ensureDefaultDeck() : '';
 
-    // 1. As materias citadas no arquivo que ainda nao existem.
-    const missing = missingSubjectNames(rows, allSubjects);
-    const created: Subject[] = [];
-    let order = nextOrder(allSubjects.filter((subject) => subject.deletedAt === null));
+  return db.transaction('rw', [db.cards, db.decks], async () => {
+    const allDecks = await db.decks.toArray();
+
+    // 1. Os baralhos citados no arquivo que ainda nao existem.
+    const missing = missingDeckNames(rows, allDecks);
+    const created: Deck[] = [];
+    let order = nextOrder(allDecks.filter((deck) => deck.deletedAt === null));
 
     for (const name of missing) {
-      const subject: Subject = {
+      const deck: Deck = {
         id: createId(),
-        name: normalizeName(name),
-        color: suggestColor([...allSubjects, ...created]),
+        name: normalizeDeckName(name),
+        color: suggestDeckColor([...allDecks, ...created]),
+        icon: '',
+        subjectId: null,
+        newPerDay: clampNewPerDay(DEFAULT_NEW_PER_DAY),
         order,
-        archivedAt: null,
+        language: null,
         createdAt: timestamp,
         updatedAt: timestamp,
         deletedAt: null,
       };
 
-      created.push(subject);
+      created.push(deck);
       order += 1;
     }
 
-    if (created.length > 0) await db.subjects.bulkAdd(created);
+    if (created.length > 0) await db.decks.bulkAdd(created);
 
-    // 2. O plano, agora que toda materia existe.
+    // 2. O plano, agora que todo baralho existe.
     const cards = await db.cards.toArray();
     const plan = planTsvImport({
       rows,
       cards,
-      subjects: [...allSubjects, ...created],
+      decks: [...allDecks, ...created],
+      defaultDeckId,
     });
 
     const newCards: Card[] = plan.created.map((item) => ({
       id: createId(),
-      subjectId: item.subjectId,
+      deckId: item.deckId,
       front: item.front,
       back: item.back,
       kind: item.kind,
@@ -363,6 +538,7 @@ export async function importCardsTsv(rows: readonly TsvRow[]): Promise<TsvImport
       explanation: item.explanation,
       ...newCardState(timestamp),
       suspendedAt: null,
+      pairId: null,
       createdAt: timestamp,
       updatedAt: timestamp,
       deletedAt: null,
@@ -385,35 +561,9 @@ export async function importCardsTsv(rows: readonly TsvRow[]): Promise<TsvImport
     return {
       created: newCards.length,
       updated: plan.updated.length,
-      subjects: created.length,
+      decks: created.length,
       duplicates: plan.duplicates,
       unchanged: plan.unchanged,
     };
   });
-}
-
-/** Quantos cartoes ativos tem cada materia (chave `null` = sem materia). */
-export async function countCardsBySubject(): Promise<Map<string | null, number>> {
-  const cards = await db.cards.toArray();
-  const counts = new Map<string | null, number>();
-
-  for (const card of cards) {
-    if (card.deletedAt !== null) continue;
-    counts.set(card.subjectId, (counts.get(card.subjectId) ?? 0) + 1);
-  }
-
-  return counts;
-}
-
-/** Chave de deduplicacao, para a tela avisar que o cartao ja existe. */
-export async function findCardByFront(
-  subjectId: string | null,
-  front: string,
-): Promise<Card | undefined> {
-  const key = cardKey(subjectId, front);
-  const cards = await db.cards.toArray();
-
-  return cards.find(
-    (card) => card.deletedAt === null && cardKey(card.subjectId, card.front) === key,
-  );
 }
