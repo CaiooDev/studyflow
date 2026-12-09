@@ -2,28 +2,30 @@ import { describe, expect, it } from 'vitest';
 import {
   cardsFileName,
   htmlToText,
-  missingSubjectNames,
+  missingDeckNames,
   parseTsv,
+  parseTsvHeaders,
   planTsvImport,
-  subjectNameKey,
   textToHtml,
   toTsv,
   TSV_HEADER_LINES,
 } from './tsv.ts';
-import type { PlanCard, PlanSubject, TsvExportCard } from './tsv.ts';
+import type { PlanCard, PlanDeck, TsvExportCard } from './tsv.ts';
 import { formatChoiceField, parseChoiceField } from './tsv.ts';
 import { basicCardFields } from './choice.ts';
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0, 0);
 
-function subject(id: string, name: string, deletedAt: number | null = null): PlanSubject {
+const DEFAULT_DECK = 'baralho-padrao';
+
+function deck(id: string, name: string, deletedAt: number | null = null): PlanDeck {
   return { id, name, deletedAt };
 }
 
 function existing(id: string, patch: Partial<PlanCard> = {}): PlanCard {
   return {
     id,
-    subjectId: null,
+    deckId: DEFAULT_DECK,
     front: 'frente',
     back: 'verso',
     ...basicCardFields(),
@@ -75,7 +77,7 @@ describe('parseTsv', () => {
       {
         front: 'malloc',
         back: 'aloca memória',
-        subjectName: 'Programação',
+        deckName: 'Programação',
         ...basicCardFields(),
       },
     ]);
@@ -101,11 +103,11 @@ describe('parseTsv', () => {
   it('deixa a materia como null quando a coluna esta vazia', () => {
     const result = parseTsv('a\tb\t\nc\td\tMatéria');
 
-    expect(result.rows[0]?.subjectName).toBeNull();
+    expect(result.rows[0]?.deckName).toBeNull();
     expect(result.rows[1]).toEqual({
       front: 'c',
       back: 'd',
-      subjectName: 'Matéria',
+      deckName: 'Matéria',
       ...basicCardFields(),
     });
   });
@@ -122,7 +124,7 @@ describe('parseTsv', () => {
     expect(result.rows[0]).toEqual({
       front: 'Pergunta é?',
       back: 'Linha 1\nLinha 2',
-      subjectName: 'Matéria',
+      deckName: 'Matéria',
       ...basicCardFields(),
     });
   });
@@ -131,7 +133,7 @@ describe('parseTsv', () => {
 describe('toTsv', () => {
   function card(patch: Partial<TsvExportCard> = {}): TsvExportCard {
     return {
-      subjectId: null,
+      deckId: DEFAULT_DECK,
       front: 'a',
       back: 'b',
       ...basicCardFields(),
@@ -143,7 +145,7 @@ describe('toTsv', () => {
 
   it('escreve o cabecalho e uma linha por cartao', () => {
     const text = toTsv(
-      [card({ subjectId: 's1', front: 'malloc', back: 'aloca\nmemória' })],
+      [card({ deckId: 's1', front: 'malloc', back: 'aloca\nmemória' })],
       new Map([['s1', 'Programação']]),
     );
 
@@ -175,9 +177,9 @@ describe('toTsv', () => {
 
     const text = toTsv(
       [
-        card({ subjectId: 's1', front: 'b1', createdAt: NOW + 2 }),
-        card({ subjectId: 's2', front: 'a2', createdAt: NOW + 1 }),
-        card({ subjectId: 's2', front: 'a1', createdAt: NOW }),
+        card({ deckId: 's1', front: 'b1', createdAt: NOW + 2 }),
+        card({ deckId: 's2', front: 'a2', createdAt: NOW + 1 }),
+        card({ deckId: 's2', front: 'a1', createdAt: NOW }),
       ],
       names,
     );
@@ -193,36 +195,30 @@ describe('toTsv', () => {
 
   it('o que sai volta igual pelo parseTsv', () => {
     const text = toTsv(
-      [card({ subjectId: 's1', front: 'A & B', back: 'linha 1\nlinha 2' })],
+      [card({ deckId: 's1', front: 'A & B', back: 'linha 1\nlinha 2' })],
       new Map([['s1', 'Matéria']]),
     );
 
     expect(parseTsv(text).rows).toEqual([
-      { front: 'A & B', back: 'linha 1\nlinha 2', subjectName: 'Matéria', ...basicCardFields() },
+      { front: 'A & B', back: 'linha 1\nlinha 2', deckName: 'Matéria', ...basicCardFields() },
     ]);
   });
 });
 
-describe('subjectNameKey', () => {
-  it('ignora maiusculas e espacos', () => {
-    expect(subjectNameKey(' Cálculo  I ')).toBe(subjectNameKey('cálculo i'));
-  });
-});
-
-describe('missingSubjectNames', () => {
-  it('devolve so as materias que faltam, sem repetir', () => {
+describe('missingDeckNames', () => {
+  it('devolve so os baralhos que faltam, sem repetir', () => {
     const rows = parseTsv(
       ['a\tb\tCálculo I', 'c\td\tcálculo i', 'e\tf\tBanco', 'g\th', 'i\tj\tBanco'].join('\n'),
     ).rows;
 
-    expect(missingSubjectNames(rows, [subject('s1', 'cálculo I')])).toEqual(['Banco']);
-    expect(missingSubjectNames(rows, [])).toEqual(['Cálculo I', 'Banco']);
+    expect(missingDeckNames(rows, [deck('s1', 'cálculo I')])).toEqual(['Banco']);
+    expect(missingDeckNames(rows, [])).toEqual(['Cálculo I', 'Banco']);
   });
 
-  it('materia excluida nao conta como existente', () => {
+  it('baralho excluido nao conta como existente', () => {
     const rows = parseTsv('a\tb\tBanco').rows;
 
-    expect(missingSubjectNames(rows, [subject('s1', 'Banco', NOW)])).toEqual(['Banco']);
+    expect(missingDeckNames(rows, [deck('s1', 'Banco', NOW)])).toEqual(['Banco']);
   });
 });
 
@@ -231,11 +227,12 @@ describe('planTsvImport', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\taloca\tProgramação').rows,
       cards: [],
-      subjects: [subject('s1', 'Programação')],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [deck('s1', 'Programação')],
     });
 
     expect(plan.created).toEqual([
-      { subjectId: 's1', front: 'malloc', back: 'aloca', ...basicCardFields() },
+      { deckId: 's1', front: 'malloc', back: 'aloca', ...basicCardFields() },
     ]);
     expect(plan.updated).toEqual([]);
     expect(plan.unchanged).toBe(0);
@@ -244,8 +241,9 @@ describe('planTsvImport', () => {
   it('atualiza so o verso de um cartao que ja existe', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\taloca memória\tProgramação').rows,
-      cards: [existing('c1', { subjectId: 's1', front: 'Malloc', back: 'antigo' })],
-      subjects: [subject('s1', 'Programação')],
+      cards: [existing('c1', { deckId: 's1', front: 'Malloc', back: 'antigo' })],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [deck('s1', 'Programação')],
     });
 
     expect(plan.updated).toEqual([{ id: 'c1', back: 'aloca memória', ...basicCardFields() }]);
@@ -256,8 +254,9 @@ describe('planTsvImport', () => {
     const rows = parseTsv('malloc\taloca\tProgramação').rows;
     const plan = planTsvImport({
       rows,
-      cards: [existing('c1', { subjectId: 's1', front: 'malloc', back: 'aloca' })],
-      subjects: [subject('s1', 'Programação')],
+      cards: [existing('c1', { deckId: 's1', front: 'malloc', back: 'aloca' })],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [deck('s1', 'Programação')],
     });
 
     expect(plan).toEqual({
@@ -269,15 +268,16 @@ describe('planTsvImport', () => {
     });
   });
 
-  it('a mesma frente em materias diferentes sao dois cartoes', () => {
+  it('a mesma frente em baralhos diferentes sao dois cartoes', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\taloca\tProgramação\nmalloc\toutra coisa\tBanco').rows,
-      cards: [existing('c1', { subjectId: 's1', front: 'malloc', back: 'aloca' })],
-      subjects: [subject('s1', 'Programação'), subject('s2', 'Banco')],
+      cards: [existing('c1', { deckId: 's1', front: 'malloc', back: 'aloca' })],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [deck('s1', 'Programação'), deck('s2', 'Banco')],
     });
 
     expect(plan.created).toEqual([
-      { subjectId: 's2', front: 'malloc', back: 'outra coisa', ...basicCardFields() },
+      { deckId: 's2', front: 'malloc', back: 'outra coisa', ...basicCardFields() },
     ]);
     expect(plan.unchanged).toBe(1);
   });
@@ -286,11 +286,12 @@ describe('planTsvImport', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\tprimeiro\nmalloc\tsegundo').rows,
       cards: [],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     expect(plan.created).toEqual([
-      { subjectId: null, front: 'malloc', back: 'segundo', ...basicCardFields() },
+      { deckId: DEFAULT_DECK, front: 'malloc', back: 'segundo', ...basicCardFields() },
     ]);
     expect(plan.duplicates).toBe(1);
   });
@@ -299,7 +300,8 @@ describe('planTsvImport', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\tigual\nmalloc\tdiferente').rows,
       cards: [existing('c1', { front: 'malloc', back: 'igual' })],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     expect(plan.updated).toEqual([{ id: 'c1', back: 'diferente', ...basicCardFields() }]);
@@ -311,18 +313,20 @@ describe('planTsvImport', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\taloca').rows,
       cards: [existing('c1', { front: 'malloc', back: 'aloca', deletedAt: NOW })],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     expect(plan.created).toHaveLength(1);
     expect(plan.updated).toEqual([]);
   });
 
-  it('conta a linha cuja materia nao existe, em vez de adivinhar', () => {
+  it('conta a linha cujo baralho nao existe, em vez de adivinhar', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\taloca\tFantasma').rows,
       cards: [],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     expect(plan.created).toEqual([]);
@@ -333,7 +337,8 @@ describe('planTsvImport', () => {
     const plan = planTsvImport({
       rows: parseTsv('malloc\tnovo verso').rows,
       cards: [existing('c1', { front: 'malloc', back: 'antigo' })],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     // Nenhum campo de agendamento (`due`, `stability`, `reps`...) na lista: o
@@ -361,7 +366,7 @@ describe('cardsFileName', () => {
 describe('multipla escolha no TSV', () => {
   function card(patch: Partial<TsvExportCard> = {}): TsvExportCard {
     return {
-      subjectId: null,
+      deckId: DEFAULT_DECK,
       front: 'a',
       back: 'b',
       ...basicCardFields(),
@@ -380,7 +385,7 @@ describe('multipla escolha no TSV', () => {
       front: 'Quem aloca na pilha?',
       kind: 'choice',
       correctChoiceId: 'a',
-      subjectName: 'Programação',
+      deckName: 'Programação',
       shuffleChoices: true,
     });
     expect(row?.choices).toEqual([
@@ -440,13 +445,18 @@ describe('multipla escolha no TSV', () => {
 
   it('exporta no formato do StudyFlow e volta igual', () => {
     const rows = parseTsv(LINHA).rows;
-    const plan = planTsvImport({ rows, cards: [], subjects: [subject('s1', 'Programação')] });
+    const plan = planTsvImport({
+      rows,
+      cards: [],
+      decks: [deck('s1', 'Programação')],
+      defaultDeckId: DEFAULT_DECK,
+    });
     const criado = plan.created[0];
 
     const text = toTsv(
       [
         card({
-          subjectId: 's1',
+          deckId: 's1',
           front: criado?.front ?? '',
           back: criado?.back ?? '',
           kind: 'choice',
@@ -515,7 +525,7 @@ describe('multipla escolha no TSV', () => {
       rows,
       cards: [
         existing('c1', {
-          subjectId: 's1',
+          deckId: 's1',
           front: row?.front ?? '',
           back: row?.back ?? '',
           kind: 'choice',
@@ -523,7 +533,8 @@ describe('multipla escolha no TSV', () => {
           correctChoiceId: row?.correctChoiceId ?? null,
         }),
       ],
-      subjects: [subject('s1', 'Programação')],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [deck('s1', 'Programação')],
     });
 
     expect(plan.unchanged).toBe(1);
@@ -546,7 +557,8 @@ describe('multipla escolha no TSV', () => {
           correctChoiceId: 'a',
         }),
       ],
-      subjects: [],
+      decks: [],
+      defaultDeckId: DEFAULT_DECK,
     });
 
     expect(plan.updated[0]).toMatchObject({
@@ -563,7 +575,8 @@ describe('multipla escolha no TSV', () => {
     const plan = planTsvImport({
       rows: parseTsv('P?\t*A|B').rows,
       cards: [existing('c1', { front: 'P?', back: 'A' })],
-      subjects: [],
+      defaultDeckId: DEFAULT_DECK,
+      decks: [],
     });
 
     expect(plan.created).toEqual([]);
@@ -609,5 +622,89 @@ describe('parseChoiceField', () => {
     const field = parseChoiceField(formatChoiceField(choices, 'b'));
 
     expect(field).toMatchObject({ texts: ['*especial', 'normal'], correctIndex: 1 });
+  });
+});
+
+describe('parseTsvHeaders', () => {
+  it('sem cabecalho, o baralho e a terceira coluna', () => {
+    expect(parseTsvHeaders(['a\tb\tc'])).toEqual({ deckColumn: 2, deckName: null });
+  });
+
+  it('entende o "#deck column:3" do Anki', () => {
+    expect(parseTsvHeaders(['#separator:tab', '#deck column:3'])).toEqual({
+      deckColumn: 2,
+      deckName: null,
+    });
+  });
+
+  it('entende a coluna em outro lugar', () => {
+    expect(parseTsvHeaders(['#deck column:5']).deckColumn).toBe(4);
+  });
+
+  it('entende o "#deck:Nome", que vale para o arquivo inteiro', () => {
+    expect(parseTsvHeaders(['#deck:Inglês']).deckName).toBe('Inglês');
+  });
+
+  it('ignora cabecalho que nao e sobre baralho', () => {
+    expect(parseTsvHeaders(['#notetype column:1', '#tags column:5'])).toEqual({
+      deckColumn: 2,
+      deckName: null,
+    });
+  });
+
+  it('cabecalho torto nao estraga a leitura', () => {
+    expect(parseTsvHeaders(['#deck column:abc', '#deck column:0'])).toEqual({
+      deckColumn: 2,
+      deckName: null,
+    });
+  });
+});
+
+describe('a coluna do baralho na leitura', () => {
+  it('o "#deck:Nome" vale para a linha que nao tem terceira coluna', () => {
+    const rows = parseTsv(['#deck:Inglês', 'cat\tgato', 'dog\tcachorro\tOutro'].join('\n')).rows;
+
+    expect(rows.map((row) => row.deckName)).toEqual(['Inglês', 'Outro']);
+  });
+
+  it('respeita a coluna declarada pelo Anki', () => {
+    const rows = parseTsv(['#deck column:4', 'cat\tgato\tetiqueta\tInglês'].join('\n')).rows;
+
+    expect(rows[0]?.deckName).toBe('Inglês');
+  });
+
+  it('num arquivo do Anki com a coluna em outro lugar nao ha explicacao', () => {
+    // A quarta coluna ali e do Anki (etiquetas), e nao a nossa explicacao.
+    const rows = parseTsv(['#deck column:3', 'P?\t*A|B\tInglês\tporque A'].join('\n')).rows;
+    const outro = parseTsv(['#deck column:5', 'P?\t*A|B\tx\ty\tInglês'].join('\n')).rows;
+
+    expect(rows[0]?.explanation).toBe('porque A');
+    expect(outro[0]?.explanation).toBe('');
+  });
+});
+
+describe('a exportacao escreve o cabecalho do baralho', () => {
+  it('o arquivo comeca dizendo que a terceira coluna e o baralho', () => {
+    expect(TSV_HEADER_LINES).toContain('#deck column:3');
+  });
+
+  it('e o arquivo exportado volta inteiro numa releitura', () => {
+    const cards: TsvExportCard[] = [
+      {
+        deckId: 'd1',
+        front: 'cat',
+        back: 'gato',
+        ...basicCardFields(),
+        createdAt: NOW,
+        deletedAt: null,
+      },
+    ];
+
+    const text = toTsv(cards, new Map([['d1', 'Inglês']]));
+    const rows = parseTsv(text).rows;
+
+    expect(rows).toEqual([
+      { front: 'cat', back: 'gato', deckName: 'Inglês', ...basicCardFields() },
+    ]);
   });
 });

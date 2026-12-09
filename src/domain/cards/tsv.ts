@@ -1,6 +1,12 @@
 /**
  * Importar e exportar cartoes no formato de "Notas em texto simples" do Anki:
- * `frente<TAB>verso`, com uma terceira coluna opcional para o nome da materia.
+ * `frente<TAB>verso`, com uma terceira coluna opcional para o nome do baralho.
+ *
+ * **Baralho.** A terceira coluna e o baralho, criado na importacao se ainda nao
+ * existir. Linha sem terceira coluna cai no baralho padrao, que quem chama
+ * escolhe. O cabecalho `#deck column:3` do Anki e entendido (e e o que a nossa
+ * exportacao escreve), assim como o `#deck:Nome`, que o Anki usa para dizer
+ * "todas as linhas deste arquivo sao deste baralho".
  *
  * **Multipla escolha.** O Anki nao tem esse tipo de nota, entao o formato e
  * nosso, e foi escolhido para caber na mesma tabela e para ser facil de pedir a
@@ -32,10 +38,58 @@ import {
   MIN_CHOICES,
 } from './choice.ts';
 import { cardKey, normalizeCardText } from './text.ts';
+import { deckNameKey } from '../decks.ts';
 import type { CardChoice, CardKind } from '../types.ts';
 
 /** Cabecalho que o Anki entende, escrito na exportacao. */
-export const TSV_HEADER_LINES = ['#separator:tab', '#html:true'] as const;
+export const TSV_HEADER_LINES = ['#separator:tab', '#html:true', '#deck column:3'] as const;
+
+/** Onde fica a coluna do baralho quando o arquivo nao diz outra coisa. */
+export const DECK_COLUMN = 2;
+
+/** A coluna da explicacao, que so existe no nosso formato. */
+const EXPLANATION_COLUMN = 3;
+
+export interface TsvHeaders {
+  /** Indice (base 0) da coluna do baralho. */
+  deckColumn: number;
+  /** Baralho de todas as linhas, quando o arquivo declara um. */
+  deckName: string | null;
+}
+
+/**
+ * Le as linhas de cabecalho (as que comecam com `#`).
+ *
+ * Sao duas formas, as duas do Anki: `#deck column:3` diz em que coluna esta o
+ * nome do baralho, e `#deck:Nome` diz que o arquivo inteiro e de um baralho so.
+ * Qualquer outro cabecalho e ignorado sem reclamar - um arquivo exportado do
+ * Anki vem cheio deles (`#notetype column:1`, `#tags column:5`), e nenhum
+ * impede a leitura dos cartoes.
+ */
+export function parseTsvHeaders(lines: readonly string[]): TsvHeaders {
+  let deckColumn = DECK_COLUMN;
+  let deckName: string | null = null;
+
+  for (const line of lines) {
+    if (!line.startsWith('#')) continue;
+
+    const column = /^#deck[ _]column:[ ]*(\d+)[ ]*$/i.exec(line.trim());
+    if (column) {
+      const parsed = Number(column[1]);
+      // O Anki conta a partir de 1; aqui o indice e base 0.
+      if (parsed >= 1) deckColumn = parsed - 1;
+      continue;
+    }
+
+    const named = /^#deck:(.*)$/i.exec(line.trim());
+    if (named) {
+      const name = (named[1] ?? '').trim();
+      if (name !== '') deckName = name;
+    }
+  }
+
+  return { deckColumn, deckName };
+}
 
 /** O que separa as alternativas na coluna do verso. */
 export const CHOICE_SEPARATOR = '|';
@@ -50,8 +104,8 @@ export interface TsvRow {
   front: string;
   /** No cartao de multipla escolha, o texto da alternativa correta. */
   back: string;
-  /** Nome da materia da terceira coluna, ou null quando ela esta vazia. */
-  subjectName: string | null;
+  /** Nome do baralho da terceira coluna, ou null quando ela esta vazia. */
+  deckName: string | null;
   kind: CardKind;
   choices: CardChoice[];
   correctChoiceId: string | null;
@@ -164,7 +218,10 @@ export function parseTsv(text: string): TsvParseResult {
   const rows: TsvRow[] = [];
   let skipped = 0;
 
-  for (const line of text.split(/\r\n?|\n/)) {
+  const lines = text.split(/\r\n?|\n/);
+  const headers = parseTsvHeaders(lines);
+
+  for (const line of lines) {
     // Linha vazia e cabecalho (`#separator:tab`, `#html:true`) nao sao erro:
     // eles simplesmente nao sao cartoes.
     if (line.trim() === '' || line.startsWith('#')) continue;
@@ -178,9 +235,18 @@ export function parseTsv(text: string): TsvParseResult {
       continue;
     }
 
-    const name = (columns[2] ?? '').trim();
-    const subjectName = name === '' ? null : name;
-    const explanation = normalizeCardText(htmlToText(columns[3] ?? ''));
+    const name = (columns[headers.deckColumn] ?? '').trim();
+    const deckName = name === '' ? headers.deckName : name;
+    /*
+     * A explicacao e a quarta coluna, e so existe no nosso formato. Num arquivo
+     * que declara a coluna do baralho em outro lugar, quem mandou foi o Anki -
+     * e o Anki nao tem coluna de explicacao, entao ler uma ali seria inventar
+     * conteudo a partir da coluna de etiquetas dele.
+     */
+    const explanation =
+      headers.deckColumn === DECK_COLUMN
+        ? normalizeCardText(htmlToText(columns[EXPLANATION_COLUMN] ?? ''))
+        : '';
     const field = parseChoiceField(back);
 
     if (field.kind === 'invalid') {
@@ -192,7 +258,7 @@ export function parseTsv(text: string): TsvParseResult {
       rows.push({
         front,
         back,
-        subjectName,
+        deckName,
         kind: 'basic',
         choices: [],
         correctChoiceId: null,
@@ -209,7 +275,7 @@ export function parseTsv(text: string): TsvParseResult {
       front,
       // O verso de um cartao de multipla escolha e a alternativa correta.
       back: choiceBack(choices, correctChoiceId),
-      subjectName,
+      deckName,
       kind: 'choice',
       choices,
       correctChoiceId,
@@ -242,7 +308,7 @@ export function cardsFileName(exportedAt: number, flavor: TsvFlavor = 'studyflow
 
 /** O que a exportacao precisa saber de um cartao. */
 export interface TsvExportCard {
-  subjectId: string | null;
+  deckId: string;
   front: string;
   back: string;
   kind: CardKind;
@@ -296,19 +362,19 @@ export function exportColumns(
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 
 /**
- * Monta o arquivo. Sai agrupado por materia e, dentro dela, na ordem em que os
+ * Monta o arquivo. Sai agrupado por baralho e, dentro dele, na ordem em que os
  * cartoes foram criados - ler o arquivo depois fica possivel.
  */
 export function toTsv(
   cards: readonly TsvExportCard[],
-  subjectNames: ReadonlyMap<string, string>,
+  deckNames: ReadonlyMap<string, string>,
   flavor: TsvFlavor = 'studyflow',
 ): string {
   const active = cards.filter((card) => card.deletedAt === null);
 
   const named = active.map((card) => ({
     card,
-    name: card.subjectId === null ? '' : (subjectNames.get(card.subjectId) ?? ''),
+    name: deckNames.get(card.deckId) ?? '',
   }));
 
   named.sort(
@@ -329,41 +395,31 @@ export function toTsv(
   return [...TSV_HEADER_LINES, ...lines].join('\n') + '\n';
 }
 
-/** Nome de materia comparado sem acentuacao de maiusculas e sem espacos extra. */
-export function subjectNameKey(name: string): string {
-  return name.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
-}
-
-export interface PlanSubject {
+export interface PlanDeck {
   id: string;
   name: string;
   deletedAt: number | null;
 }
 
 /**
- * Materias citadas no arquivo que ainda nao existem, na grafia em que
- * aparecem. A comparacao ignora maiusculas e minusculas: "calculo I" no arquivo
- * encontra a materia "Cálculo I"... desde que o acento seja o mesmo - acento e
- * letra diferente, e adivinhar isso criaria uma materia parecida sem avisar.
+ * Baralhos citados no arquivo que ainda nao existem, na grafia em que
+ * aparecem. A comparacao ignora maiusculas e minusculas: "ingles" no arquivo
+ * encontra o baralho "Inglês"... desde que o acento seja o mesmo - acento e
+ * letra diferente, e adivinhar isso criaria um baralho parecido sem avisar.
  */
-export function missingSubjectNames(
-  rows: readonly TsvRow[],
-  subjects: readonly PlanSubject[],
-): string[] {
-  const known = new Set(
-    subjects.filter((s) => s.deletedAt === null).map((s) => subjectNameKey(s.name)),
-  );
+export function missingDeckNames(rows: readonly TsvRow[], decks: readonly PlanDeck[]): string[] {
+  const known = new Set(decks.filter((d) => d.deletedAt === null).map((d) => deckNameKey(d.name)));
 
   const missing: string[] = [];
 
   for (const row of rows) {
-    if (row.subjectName === null) continue;
+    if (row.deckName === null) continue;
 
-    const key = subjectNameKey(row.subjectName);
+    const key = deckNameKey(row.deckName);
     if (known.has(key)) continue;
 
     known.add(key);
-    missing.push(row.subjectName.trim());
+    missing.push(row.deckName.trim());
   }
 
   return missing;
@@ -372,7 +428,7 @@ export function missingSubjectNames(
 /** O que o plano precisa saber de um cartao que ja esta no aparelho. */
 export interface PlanCard {
   id: string;
-  subjectId: string | null;
+  deckId: string;
   front: string;
   back: string;
   kind: CardKind;
@@ -394,7 +450,7 @@ export interface CardContent {
 }
 
 export interface TsvCreate extends CardContent {
-  subjectId: string | null;
+  deckId: string;
   front: string;
 }
 
@@ -434,45 +490,51 @@ export interface TsvImportPlan {
   duplicates: number;
   /** Cartoes que ja existiam exatamente assim: nada a fazer. */
   unchanged: number;
-  /** Linhas cuja materia nao existe no aparelho. */
+  /** Linhas cujo baralho nao existe no aparelho. */
   unresolved: number;
 }
 
 type Decision =
-  | { kind: 'create'; subjectId: string | null; front: string; content: CardContent }
+  | { kind: 'create'; deckId: string; front: string; content: CardContent }
   | { kind: 'existing'; id: string; content: CardContent; original: CardContent };
 
 export interface TsvPlanInput {
   rows: readonly TsvRow[];
   /** Cartoes que ja estao no aparelho. */
   cards: readonly PlanCard[];
-  /** Materias do aparelho, com as que acabaram de ser criadas. */
-  subjects: readonly PlanSubject[];
+  /** Baralhos do aparelho, com os que acabaram de ser criados. */
+  decks: readonly PlanDeck[];
+  /** Onde vao as linhas sem nome de baralho na coluna. */
+  defaultDeckId: string;
 }
 
 /**
  * Decide, linha por linha, o que a importacao vai fazer - sem tocar no banco.
  *
- * A deduplicacao e por frente, dentro da mesma materia: achando um cartao ativo
+ * A deduplicacao e por frente, dentro do mesmo baralho: achando um cartao ativo
  * com a mesma frente, so o conteudo e a data de alteracao mudam, e **o estado
  * do FSRS fica intacto**. E o que permite reimportar o glossario inteiro depois
  * de corrigir uma resposta sem perder meses de revisao.
+ *
+ * Por baralho, e nao por materia: dois baralhos sao grupos independentes, e
+ * importar um arquivo de "Inglês" nao pode atropelar um cartao de "CS50" que
+ * por acaso tem a mesma pergunta.
  *
  * Linha repetida dentro do proprio arquivo nao cria dois cartoes: vale a
  * ultima, que e o que o Anki faz.
  */
 export function planTsvImport(input: TsvPlanInput): TsvImportPlan {
-  const subjectIdByKey = new Map<string, string>();
-  for (const subject of input.subjects) {
-    if (subject.deletedAt !== null) continue;
-    const key = subjectNameKey(subject.name);
-    if (!subjectIdByKey.has(key)) subjectIdByKey.set(key, subject.id);
+  const deckIdByKey = new Map<string, string>();
+  for (const deck of input.decks) {
+    if (deck.deletedAt !== null) continue;
+    const key = deckNameKey(deck.name);
+    if (!deckIdByKey.has(key)) deckIdByKey.set(key, deck.id);
   }
 
   const existing = new Map<string, PlanCard>();
   for (const card of input.cards) {
     if (card.deletedAt !== null) continue;
-    const key = cardKey(card.subjectId, card.front);
+    const key = cardKey(card.deckId, card.front);
     if (!existing.has(key)) existing.set(key, card);
   }
 
@@ -481,18 +543,18 @@ export function planTsvImport(input: TsvPlanInput): TsvImportPlan {
   let unresolved = 0;
 
   for (const row of input.rows) {
-    let subjectId: string | null = null;
+    let deckId = input.defaultDeckId;
 
-    if (row.subjectName !== null) {
-      const found = subjectIdByKey.get(subjectNameKey(row.subjectName));
+    if (row.deckName !== null) {
+      const found = deckIdByKey.get(deckNameKey(row.deckName));
       if (found === undefined) {
         unresolved += 1;
         continue;
       }
-      subjectId = found;
+      deckId = found;
     }
 
-    const key = cardKey(subjectId, row.front);
+    const key = cardKey(deckId, row.front);
     const decided = decisions.get(key);
 
     if (decided) {
@@ -508,7 +570,7 @@ export function planTsvImport(input: TsvPlanInput): TsvImportPlan {
       key,
       match
         ? { kind: 'existing', id: match.id, content: rowContent(row), original: match }
-        : { kind: 'create', subjectId, front: row.front, content: rowContent(row) },
+        : { kind: 'create', deckId, front: row.front, content: rowContent(row) },
     );
   }
 
@@ -519,7 +581,7 @@ export function planTsvImport(input: TsvPlanInput): TsvImportPlan {
   for (const decision of decisions.values()) {
     if (decision.kind === 'create') {
       created.push({
-        subjectId: decision.subjectId,
+        deckId: decision.deckId,
         front: decision.front,
         ...decision.content,
       });
