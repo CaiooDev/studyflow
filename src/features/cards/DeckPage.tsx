@@ -7,7 +7,7 @@ import { Button } from '../../ui/Button.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
 import { Snackbar } from '../../ui/Snackbar.tsx';
-import { CardsIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons.tsx';
+import { CardsIcon, DownloadIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
 import {
   useCardQueue,
@@ -16,9 +16,18 @@ import {
   useDecks,
   useSubjectsWithProgress,
 } from '../../db/hooks.ts';
-import { createCard, deleteCard, restoreCard, resumeCard, updateCard } from '../../db/cards.ts';
+import {
+  createCard,
+  deleteCard,
+  exportCardsTsv,
+  restoreCard,
+  resumeCard,
+  updateCard,
+} from '../../db/cards.ts';
 import { deleteDeck, restoreDeck, updateDeck } from '../../db/decks.ts';
 import { cardPreview } from '../../domain/cards/text.ts';
+import { cardsFileName } from '../../domain/cards/tsv.ts';
+import { downloadText } from '../settings/download.ts';
 import { MINUTE_MS, startOfDay } from '../../domain/time.ts';
 import { DECK_LANGUAGES } from '../../domain/decks.ts';
 import type { Card as CardRecord } from '../../domain/types.ts';
@@ -103,6 +112,11 @@ export function DeckPage() {
     })();
   }
 
+  async function handleExport(id: string) {
+    const text = await exportCardsTsv('studyflow', id);
+    downloadText(cardsFileName(Date.now()), text, 'text/tab-separated-values');
+  }
+
   return (
     <Page
       title={deck.icon === '' ? deck.name : `${deck.icon} ${deck.name}`}
@@ -184,6 +198,22 @@ export function DeckPage() {
         </dl>
         <Button variant="ghost" block icon={<PencilIcon />} onClick={() => setEditingDeck(true)}>
           Mudar
+        </Button>
+      </Card>
+
+      <Card title="Levar este baralho">
+        <p className={styles.text}>
+          Um arquivo de texto (TSV) só com os cartões daqui, para guardar ou abrir em outro
+          programa.
+        </p>
+        <Button
+          variant="ghost"
+          block
+          icon={<DownloadIcon />}
+          disabled={content.cards.length === 0}
+          onClick={() => void handleExport(deck.id)}
+        >
+          Exportar {content.cards.length === 1 ? 'o cartão' : `os ${content.cards.length} cartões`}
         </Button>
       </Card>
 

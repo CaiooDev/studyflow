@@ -184,6 +184,17 @@ export function ArrowDownIcon(props: IconProps) {
   );
 }
 
+/** Seta para baixo saindo de uma bandeja: baixar um arquivo. */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4v10" />
+      <path d="M16.5 9.5 12 14 7.5 9.5" />
+      <path d="M5 17.5v1a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-1" />
+    </Icon>
+  );
+}
+
 export function TrashIcon(props: IconProps) {
   return (
     <Icon {...props}>

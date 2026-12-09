@@ -142,19 +142,6 @@ export async function createCard(input: CardInput): Promise<string> {
   return id;
 }
 
-/** O cartao invertido deste, se existir. */
-export async function findPairedCard(card: Card): Promise<Card | undefined> {
-  if (card.pairId === null) return undefined;
-
-  // `pairId` nao e indexado (ele e null na maioria dos cartoes, e o IndexedDB
-  // nao indexa null), entao a busca e em memoria - e a tabela e pequena.
-  const all = await db.cards.toArray();
-
-  return all.find(
-    (other) => other.id !== card.id && other.pairId === card.pairId && other.deletedAt === null,
-  );
-}
-
 /**
  * Muda o texto, a materia ou as alternativas de um cartao. O estado do FSRS
  * nao e tocado: corrigir um erro de digitacao nao pode jogar meses de revisao

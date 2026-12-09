@@ -35,6 +35,7 @@ export function CardList({ cards, decksById, now, onEdit, onDelete, onResume }: 
                 {card.kind === 'choice' ? (
                   <span className={styles.tag}>{card.choices.length} alternativas · </span>
                 ) : null}
+                {card.pairId !== null ? <span className={styles.tag}>↔ invertido · </span> : null}
                 {cardPreview(card.back, 90)}
               </p>
               <p className={styles.meta}>

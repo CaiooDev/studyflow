@@ -70,16 +70,20 @@ export function CardSettingsCard() {
       </p>
 
       <TextField
-        label="Cartões novos por dia"
+        label="Cartões novos por dia (padrão)"
         type="number"
         inputMode="numeric"
         min={0}
         max={200}
         value={newPerDay}
         error={error}
-        hint="Os cartões vencidos aparecem todos, sem limite. O limite vale só para os novos."
+        hint="É com este número que um baralho novo nasce. Cada baralho tem o seu, e você muda na tela dele."
         onChange={(event) => handleNewPerDay(event.target.value)}
       />
+      <p className={styles.text}>
+        Os cartões vencidos aparecem todos, sem limite. O limite vale só para os novos, e é por
+        baralho — em “Revisar tudo” os limites se somam.
+      </p>
     </Card>
   );
 }
