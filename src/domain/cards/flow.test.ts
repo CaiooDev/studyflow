@@ -16,12 +16,18 @@ import { buildBackup, parseBackup } from '../backup.ts';
 import type { BackupData } from '../backup.ts';
 import { mergeRecords } from '../records.ts';
 import { DAY_MS, startOfDay } from '../time.ts';
-import type { Card, CardRating, ReviewLog, Subject } from '../types.ts';
+import type { Card, CardRating, Deck, ReviewLog } from '../types.ts';
 import { basicCardFields, isChoiceCorrect, presentChoices } from './choice.ts';
-import { buildReviewQueue, countIntroducedToday, queueCounts } from './queue.ts';
+import {
+  buildReviewQueue,
+  countIntroducedByDeck,
+  countIntroducedToday,
+  queueCounts,
+} from './queue.ts';
+import type { QueueInput } from './queue.ts';
 import { gradeCard, newCardState } from './scheduler.ts';
 import { answerCard, currentCardId, isSessionDone, revealAnswer, startSession } from './session.ts';
-import { missingSubjectNames, parseTsv, planTsvImport, toTsv } from './tsv.ts';
+import { missingDeckNames, parseTsv, planTsvImport, toTsv } from './tsv.ts';
 
 const NOW = new Date(2026, 11, 8, 9, 0).getTime();
 
@@ -38,25 +44,50 @@ const ANKI_FILE = [
   'Derivada de sen(x)\tcos(x)\tCálculo I',
 ].join('\n');
 
-/** Materias criadas pela terceira coluna, como `db/cards.ts` faria. */
-function createSubjects(names: readonly string[]): Subject[] {
+/** O baralho que recebe a linha sem terceira coluna. */
+const PADRAO = 'baralho-padrao';
+
+/** Baralhos criados pela terceira coluna, como `db/cards.ts` faria. */
+function createDecks(names: readonly string[]): Deck[] {
   return names.map((name, index) => ({
-    id: `s${index + 1}`,
+    id: `d${index + 1}`,
     name,
     color: '#7c8cff',
+    icon: '',
+    subjectId: null,
+    newPerDay: 20,
     order: index,
-    archivedAt: null,
+    language: null,
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
   }));
 }
 
+/**
+ * A entrada da fila, como `db/cards.ts` monta: um limite por baralho e a conta
+ * de quantos novos ja entraram hoje em cada um.
+ */
+function queueInput(
+  cards: readonly Card[],
+  options: { newPerDay?: number; logs?: readonly ReviewLog[]; now?: number } = {},
+): QueueInput<Card> {
+  const now = options.now ?? NOW;
+  const ids = [...new Set(cards.map((card) => card.deckId))];
+
+  return {
+    cards,
+    now,
+    decks: ids.map((id) => ({ id, newPerDay: options.newPerDay ?? 20 })),
+    introducedByDeck: countIntroducedByDeck(options.logs ?? [], cards, now),
+  };
+}
+
 /** Cria os cartoes do plano, como `db/cards.ts` faria. */
 function createCards(plan: ReturnType<typeof planTsvImport>, at: number, startAt = 1): Card[] {
   return plan.created.map((item, index) => ({
     id: `c${startAt + index}`,
-    subjectId: item.subjectId,
+    deckId: item.deckId,
     front: item.front,
     back: item.back,
     kind: item.kind,
@@ -66,6 +97,7 @@ function createCards(plan: ReturnType<typeof planTsvImport>, at: number, startAt
     explanation: item.explanation,
     ...newCardState(at),
     suspendedAt: null,
+    pairId: null,
     createdAt: at + index,
     updatedAt: at + index,
     deletedAt: null,
@@ -127,14 +159,14 @@ function runSession(
 
 describe('do arquivo do Anki ate a primeira revisao', () => {
   const parsed = parseTsv(ANKI_FILE);
-  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
-  const plan = planTsvImport({ rows: parsed.rows, cards: [], subjects });
+  const decks = createDecks(missingDeckNames(parsed.rows, []));
+  const plan = planTsvImport({ rows: parsed.rows, cards: [], decks, defaultDeckId: PADRAO });
   const cards = createCards(plan, NOW);
 
-  it('le as 5 linhas, cria as 2 materias e os 5 cartoes', () => {
+  it('le as 5 linhas, cria os 2 baralhos e os 5 cartoes', () => {
     expect(parsed.rows).toHaveLength(5);
     expect(parsed.skipped).toBe(0);
-    expect(subjects.map((s) => s.name)).toEqual(['Programação', 'Cálculo I']);
+    expect(decks.map((deck) => deck.name)).toEqual(['Programação', 'Cálculo I']);
     expect(plan.created).toHaveLength(5);
     expect(plan.unresolved).toBe(0);
   });
@@ -147,18 +179,40 @@ describe('do arquivo do Anki ate a primeira revisao', () => {
     expect(cards.map((card) => card.front)).toContain('O que é um ponteiro?');
   });
 
-  it('poe os 5 cartoes novos na fila de hoje, respeitando o limite diario', () => {
-    const cheio = { cards, now: NOW, newPerDay: 20, introducedToday: 0 };
-    expect(buildReviewQueue(cheio)).toHaveLength(5);
-    expect(queueCounts(cheio)).toEqual({ due: 0, fresh: 5, total: 5, held: 0 });
+  it('poe os 5 cartoes novos na fila de hoje', () => {
+    const cheio = queueInput(cards);
 
-    const apertado = { cards, now: NOW, newPerDay: 3, introducedToday: 0 };
-    expect(buildReviewQueue(apertado)).toHaveLength(3);
-    expect(queueCounts(apertado).held).toBe(2);
+    expect(buildReviewQueue(cheio)).toHaveLength(5);
+    expect(queueCounts(cheio)).toEqual({ due: 0, fresh: 0 + 5, total: 5, held: 0 });
+  });
+
+  it('o limite de novos e por baralho, e em "revisar tudo" eles somam', () => {
+    /*
+     * As 5 linhas do arquivo cairam em dois baralhos: 3 em "Programação" e 2
+     * em "Cálculo I". Com limite de 1 por baralho entram 2 cartoes - um de
+     * cada -, e nao 1: cada baralho gasta a vaga dele. E por isso que 3 por
+     * baralho ja da conta dos 5.
+     */
+    const umPorBaralho = queueInput(cards, { newPerDay: 1 });
+    expect(buildReviewQueue(umPorBaralho)).toHaveLength(2);
+    expect(queueCounts(umPorBaralho)).toEqual({ due: 0, fresh: 2, total: 2, held: 3 });
+
+    expect(buildReviewQueue(queueInput(cards, { newPerDay: 3 }))).toHaveLength(5);
+  });
+
+  it('um baralho so nao traz cartao do outro', () => {
+    const programacao = decks[0] as Deck;
+    const fila = buildReviewQueue({
+      ...queueInput(cards),
+      decks: [{ id: programacao.id, newPerDay: 20 }],
+    });
+
+    expect(fila).toHaveLength(3);
+    expect(fila.every((card) => card.deckId === programacao.id)).toBe(true);
   });
 
   it('com 2 botoes, "Lembrei" marca os 5 para o futuro', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const queue = buildReviewQueue(queueInput(cards));
     const run = runSession(queue, () => 3, NOW);
 
     expect(run.reviewed).toBe(5);
@@ -175,16 +229,14 @@ describe('do arquivo do Anki ate a primeira revisao', () => {
     // No dia seguinte, nenhum deles volta - e nao ha mais cartao novo.
     const amanha = NOW + DAY_MS;
     const depois = [...run.cards.values()];
-    expect(
-      queueCounts({ cards: depois, now: amanha, newPerDay: 20, introducedToday: 0 }).total,
-    ).toBe(0);
+    expect(queueCounts(queueInput(depois, { now: amanha })).total).toBe(0);
 
     // E os 5 contam como os novos de hoje, uma vez cada.
     expect(countIntroducedToday(run.logs, NOW)).toBe(5);
   });
 
   it('com 2 botoes, "Errei" devolve o cartao e a sessao so fecha quando acerta', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const queue = buildReviewQueue(queueInput(cards));
     const errados = new Set<string>();
 
     // Cada cartao erra uma vez; na segunda passada, acerta.
@@ -229,7 +281,7 @@ describe('do arquivo do Anki ate a primeira revisao', () => {
   });
 
   it('com 4 botoes, a sessao inteira respeita a nota de cada cartao', () => {
-    const queue = buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 });
+    const queue = buildReviewQueue(queueInput(cards));
     const notas: CardRating[] = [4, 3, 2, 3, 4];
     let index = 0;
 
@@ -261,16 +313,19 @@ describe('do arquivo do Anki ate a primeira revisao', () => {
 
 describe('exportar e reimportar o TSV', () => {
   const parsed = parseTsv(ANKI_FILE);
-  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
-  const cards = createCards(planTsvImport({ rows: parsed.rows, cards: [], subjects }), NOW);
-  const names = new Map(subjects.map((subject) => [subject.id, subject.name]));
+  const decks = createDecks(missingDeckNames(parsed.rows, []));
+  const cards = createCards(
+    planTsvImport({ rows: parsed.rows, cards: [], decks, defaultDeckId: PADRAO }),
+    NOW,
+  );
+  const names = new Map(decks.map((deck) => [deck.id, deck.name]));
 
   it('o arquivo que sai tem os mesmos cartoes', () => {
     const again = parseTsv(toTsv(cards, names));
 
     expect(again.rows).toHaveLength(5);
     expect(again.skipped).toBe(0);
-    expect(new Set(again.rows.map((row) => row.subjectName))).toEqual(
+    expect(new Set(again.rows.map((row) => row.deckName))).toEqual(
       new Set(['Programação', 'Cálculo I']),
     );
   });
@@ -278,9 +333,9 @@ describe('exportar e reimportar o TSV', () => {
   it('reimportar o proprio arquivo nao cria nem muda nada', () => {
     const rows = parseTsv(toTsv(cards, names)).rows;
 
-    expect(missingSubjectNames(rows, subjects)).toEqual([]);
+    expect(missingDeckNames(rows, decks)).toEqual([]);
 
-    const plan = planTsvImport({ rows, cards, subjects });
+    const plan = planTsvImport({ rows, cards, decks, defaultDeckId: PADRAO });
 
     expect(plan.created).toEqual([]);
     expect(plan.updated).toEqual([]);
@@ -293,7 +348,12 @@ describe('exportar e reimportar o TSV', () => {
     const revisado = answer(cards[0] as Card, 3, NOW).card;
     const atual = [revisado, ...cards.slice(1)];
 
-    const plan = planTsvImport({ rows: parseTsv(ANKI_FILE).rows, cards: atual, subjects });
+    const plan = planTsvImport({
+      rows: parseTsv(ANKI_FILE).rows,
+      cards: atual,
+      decks,
+      defaultDeckId: PADRAO,
+    });
 
     // O arquivo nao tem nada de novo, entao nada e tocado.
     expect(plan.created).toEqual([]);
@@ -315,7 +375,8 @@ describe('exportar e reimportar o TSV', () => {
     const plan = planTsvImport({
       rows: parseTsv(corrigido).rows,
       cards: [revisado, ...cards.slice(1)],
-      subjects,
+      decks,
+      defaultDeckId: PADRAO,
     });
 
     expect(plan.updated).toEqual([
@@ -329,15 +390,15 @@ describe('exportar e reimportar o TSV', () => {
     expect(plan.unchanged).toBe(4);
   });
 
-  it('o mesmo arquivo em outra materia nova cria outros cartoes', () => {
+  it('o mesmo arquivo em outro baralho novo cria outros cartoes', () => {
     const outro = ANKI_FILE.replace(/Programação/g, 'Linguagem C');
     const rows = parseTsv(outro).rows;
-    const faltando = missingSubjectNames(rows, subjects);
+    const faltando = missingDeckNames(rows, decks);
 
     expect(faltando).toEqual(['Linguagem C']);
 
-    const comNovas = [...subjects, ...createSubjects(faltando).map((s) => ({ ...s, id: 's9' }))];
-    const plan = planTsvImport({ rows, cards, subjects: comNovas });
+    const comNovos = [...decks, ...createDecks(faltando).map((deck) => ({ ...deck, id: 'd9' }))];
+    const plan = planTsvImport({ rows, cards, decks: comNovos, defaultDeckId: PADRAO });
 
     // As 3 de "Linguagem C" sao novas; as 2 de Cálculo I ja existiam.
     expect(plan.created).toHaveLength(3);
@@ -347,22 +408,26 @@ describe('exportar e reimportar o TSV', () => {
 
 describe('backup em JSON com cartoes', () => {
   const parsed = parseTsv(ANKI_FILE);
-  const subjects = createSubjects(missingSubjectNames(parsed.rows, []));
-  const cards = createCards(planTsvImport({ rows: parsed.rows, cards: [], subjects }), NOW);
+  const decks = createDecks(missingDeckNames(parsed.rows, []));
+  const cards = createCards(
+    planTsvImport({ rows: parsed.rows, cards: [], decks, defaultDeckId: PADRAO }),
+    NOW,
+  );
 
   /** Um estudo de verdade: os 5 respondidos, um deles duas vezes. */
   const run = runSession(
-    buildReviewQueue({ cards, now: NOW, newPerDay: 20, introducedToday: 0 }),
+    buildReviewQueue(queueInput(cards)),
     (card) => (card.id === 'c1' && card.reps === 0 ? 1 : 3),
     NOW,
   );
 
   const data: BackupData = {
-    subjects,
+    subjects: [],
     lessons: [],
     sessions: [],
     questionLogs: [],
     scheduledReviews: [],
+    decks,
     cards: [...run.cards.values()],
     reviewLogs: run.logs,
   };
@@ -441,12 +506,9 @@ describe('backup em JSON com cartoes', () => {
     const restaurados = result.parsed.file.data.cards;
     const amanha = startOfDay(NOW) + DAY_MS + 9 * 60 * 60 * 1000;
 
-    const contas = queueCounts({
-      cards: restaurados,
-      now: amanha,
-      newPerDay: 20,
-      introducedToday: countIntroducedToday(result.parsed.file.data.reviewLogs, amanha),
-    });
+    const contas = queueCounts(
+      queueInput(restaurados, { now: amanha, logs: result.parsed.file.data.reviewLogs }),
+    );
 
     // Amanha nao ha cartao novo (todos foram vistos) e nada vence ainda.
     expect(contas.fresh).toBe(0);
@@ -471,9 +533,9 @@ describe('multipla escolha, do arquivo ate a resposta', () => {
     'Qual delas aloca memória?\t`malloc`|`sizeof`|*Todas as anteriores\tProgramação',
   ].join('\n');
 
-  const subjects = createSubjects(['Programação']);
+  const decks = createDecks(['Programação']);
   const rows = parseTsv(ARQUIVO).rows;
-  const plan = planTsvImport({ rows, cards: [], subjects });
+  const plan = planTsvImport({ rows, cards: [], decks, defaultDeckId: PADRAO });
   const cards = createCards(plan, NOW);
 
   it('o arquivo vira tres cartoes de multipla escolha', () => {
@@ -542,9 +604,14 @@ describe('multipla escolha, do arquivo ate a resposta', () => {
   });
 
   it('exportar e reimportar nao duplica nem perde alternativa', () => {
-    const nomes = new Map(subjects.map((subject) => [subject.id, subject.name]));
+    const nomes = new Map(decks.map((deck) => [deck.id, deck.name]));
     const texto = toTsv(cards, nomes);
-    const devolta = planTsvImport({ rows: parseTsv(texto).rows, cards, subjects });
+    const devolta = planTsvImport({
+      rows: parseTsv(texto).rows,
+      cards,
+      decks,
+      defaultDeckId: PADRAO,
+    });
 
     expect(devolta.created).toEqual([]);
     expect(devolta.updated).toEqual([]);
@@ -552,7 +619,7 @@ describe('multipla escolha, do arquivo ate a resposta', () => {
   });
 
   it('o arquivo para o Anki achata a escolha, e isso e esperado', () => {
-    const nomes = new Map(subjects.map((subject) => [subject.id, subject.name]));
+    const nomes = new Map(decks.map((deck) => [deck.id, deck.name]));
     const texto = toTsv(cards, nomes, 'anki');
     const lido = parseTsv(texto).rows;
 
