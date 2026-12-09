@@ -125,6 +125,11 @@ alter table public.cards
   add column if not exists explanation text not null default '',
   add column if not exists suspended_at bigint;
 
+-- Idem para os baralhos, que chegaram depois dos cartoes.
+alter table public.cards
+  add column if not exists deck_id uuid,
+  add column if not exists pair_id uuid;
+
 alter table public.scheduled_reviews alter column subject_id drop not null;
 
 -- O `add column` nao traz a restricao de valores; numa tabela criada agora ela
@@ -140,6 +145,32 @@ begin
 end $$;
 
 
+-- ---------------------------------------------------------------- baralhos
+--
+-- O baralho e o grupo de cartoes que se revisa junto, e e ele que liga os
+-- cartoes a uma materia: a tabela `cards` **nao** tem materia. O limite de
+-- cartoes novos por dia e por baralho.
+
+create table if not exists public.decks (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null,
+  color text not null,
+  -- Emoji mostrado na lista. Vazio = so a cor.
+  icon text not null default '',
+  -- Vazio = baralho solto, sem materia.
+  subject_id uuid,
+  new_per_day integer not null default 20,
+  -- `order` e palavra reservada no SQL.
+  sort_order integer not null default 0,
+  -- Idioma do botao de ouvir ("en-US"). Vazio = baralho sem voz.
+  language text,
+  created_at bigint not null,
+  updated_at bigint not null,
+  deleted_at bigint,
+  server_updated_at timestamptz not null default now()
+);
+
 -- ----------------------------------------------------------------- cartoes
 --
 -- Os campos do FSRS tem os mesmos nomes do aparelho (e da biblioteca
@@ -150,7 +181,11 @@ end $$;
 create table if not exists public.cards (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
-  -- Vazio = cartao sem materia.
+  -- Baralho a que o cartao pertence. Todo cartao pertence a exatamente um.
+  deck_id uuid,
+  -- Coluna da versao anterior aos baralhos, hoje sem uso: a materia do cartao
+  -- e a materia do baralho dele. Ela fica aqui por nao valer o risco de um
+  -- `drop column` num arquivo que e rodado de novo a cada mudanca.
   subject_id uuid,
   front text not null,
   back text not null,
@@ -175,6 +210,8 @@ create table if not exists public.cards (
   explanation text not null default '',
   -- Cartao fora das revisoes ate ser reativado. Nao e exclusao.
   suspended_at bigint,
+  -- Liga os dois cartoes de um par invertido (frente<->verso).
+  pair_id uuid,
   created_at bigint not null,
   updated_at bigint not null,
   deleted_at bigint,
@@ -210,6 +247,7 @@ create table if not exists public.review_logs (
 
 -- Achar rapido as respostas de um cartao (e as de um dia, na conta de quantos
 -- cartoes novos entraram hoje).
+create index if not exists cards_deck_id_idx on public.cards (user_id, deck_id);
 create index if not exists review_logs_card_id_idx on public.review_logs (user_id, card_id);
 create index if not exists review_logs_reviewed_at_idx on public.review_logs (user_id, reviewed_at);
 
@@ -232,7 +270,7 @@ declare
 begin
   foreach t in array array[
     'subjects', 'lessons', 'sessions', 'question_logs', 'scheduled_reviews',
-    'cards', 'review_logs'
+    'decks', 'cards', 'review_logs'
   ]
   loop
     execute format('drop trigger if exists touch_server_updated_at on public.%I', t);

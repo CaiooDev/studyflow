@@ -16,13 +16,14 @@ No painel: **SQL Editor** → **New query** → cole o conteúdo de [`schema.sql
 
 Pode rodar de novo quando quiser: o arquivo é feito para ser aplicado mais de uma vez sem
 estragar nada. **E é isso que você faz quando o app ganha uma tabela ou uma coluna nova**: cole o
-arquivo inteiro outra vez e rode. (Foi o que aconteceu quando os cartões ganharam a múltipla
-escolha: a tabela `cards` recebeu seis colunas.) O que já existe é deixado como está (`create table if not exists`,
+arquivo inteiro outra vez e rode. (Já aconteceu duas vezes: quando os cartões ganharam a múltipla
+escolha, em que a tabela `cards` recebeu seis colunas, e quando chegaram os baralhos, que criaram a
+tabela `decks` e mais duas colunas em `cards`.) O que já existe é deixado como está (`create table if not exists`,
 `add column if not exists`), e só o que falta é criado — nenhum dado é perdido.
 
-Depois confira em **Authentication → Policies** que as **sete** tabelas aparecem com
-_RLS enabled_: `subjects`, `lessons`, `sessions`, `question_logs`, `scheduled_reviews`, `cards`
-e `review_logs`. Sem isso, qualquer pessoa com a chave pública leria os dados de todo mundo.
+Depois confira em **Authentication → Policies** que as **oito** tabelas aparecem com
+_RLS enabled_: `subjects`, `lessons`, `sessions`, `question_logs`, `scheduled_reviews`, `decks`,
+`cards` e `review_logs`. Sem isso, qualquer pessoa com a chave pública leria os dados de todo mundo.
 
 ## 3. Ligar o login por e-mail e senha
 
