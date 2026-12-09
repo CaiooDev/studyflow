@@ -6,6 +6,7 @@ import { SubjectsPage } from '../features/subjects/SubjectsPage.tsx';
 import { SubjectDetailPage } from '../features/subjects/SubjectDetailPage.tsx';
 import { TimerPage } from '../features/timer/TimerPage.tsx';
 import { CardsPage } from '../features/cards/CardsPage.tsx';
+import { DeckPage } from '../features/cards/DeckPage.tsx';
 import { ReviewSessionPage } from '../features/cards/ReviewSessionPage.tsx';
 import { StatsPage } from '../features/stats/StatsPage.tsx';
 import { SettingsPage } from '../features/settings/SettingsPage.tsx';
@@ -21,6 +22,7 @@ export function App() {
           <Route path="/materias" element={<SubjectsPage />} />
           <Route path="/materias/:subjectId" element={<SubjectDetailPage />} />
           <Route path="/revisar" element={<CardsPage />} />
+          <Route path="/revisar/baralhos/:deckId" element={<DeckPage />} />
           <Route path="/cronometro" element={<TimerPage />} />
           <Route path="/estatisticas" element={<StatsPage />} />
           <Route path="/ajustes" element={<SettingsPage />} />
@@ -35,6 +37,7 @@ export function App() {
           atencao. O botao de fechar e o caminho de volta.
         */}
         <Route path="/revisar/sessao" element={<ReviewSessionPage />} />
+        <Route path="/revisar/sessao/:deckId" element={<ReviewSessionPage />} />
       </Routes>
       <UpdatePrompt />
     </BrowserRouter>

@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button.tsx';
 import { Segmented } from '../../ui/Segmented.tsx';
 import { Switch } from '../../ui/Switch.tsx';
 import { TextArea } from '../../ui/TextArea.tsx';
-import { SubjectChips } from '../../ui/SubjectChips.tsx';
+import { DeckChips } from './DeckChips.tsx';
 import { CloseIcon, PlusIcon } from '../../ui/icons.tsx';
 import { checkCard, MAX_CARD_LENGTH } from '../../domain/cards/text.ts';
 import type { CardField } from '../../domain/cards/text.ts';
@@ -16,11 +16,11 @@ import {
   MIN_CHOICES,
 } from '../../domain/cards/choice.ts';
 import type { ChoiceField } from '../../domain/cards/choice.ts';
-import type { CardChoice, CardKind, Subject } from '../../domain/types.ts';
+import type { CardChoice, CardKind, Deck } from '../../domain/types.ts';
 import styles from './CardFormSheet.module.css';
 
 export interface CardFormValues {
-  subjectId: string | null;
+  deckId: string;
   front: string;
   back: string;
   kind: CardKind;
@@ -28,13 +28,19 @@ export interface CardFormValues {
   correctChoiceId: string | null;
   shuffleChoices: boolean;
   explanation: string;
+  /** Criar tambem o cartao invertido. Nunca vem true ao editar. */
+  withReverse: boolean;
 }
 
 interface CardFormSheetProps {
   title: string;
   submitLabel: string;
-  subjects: readonly Subject[];
+  decks: readonly Deck[];
   initial?: Partial<CardFormValues>;
+  /** Baralho ja escolhido quando o formulario abre sem cartao nenhum. */
+  defaultDeckId?: string | null;
+  /** Em "Editar" a chave de criar o inverso nao faz sentido e nao aparece. */
+  allowReverse?: boolean;
   onClose: () => void;
   onSubmit: (values: CardFormValues) => void | Promise<void>;
 }
@@ -62,13 +68,16 @@ function initialCorrect(initial?: Partial<CardFormValues>): number | null {
 export function CardFormSheet({
   title,
   submitLabel,
-  subjects,
+  decks,
   initial,
+  defaultDeckId,
+  allowReverse = false,
   onClose,
   onSubmit,
 }: CardFormSheetProps) {
   const [kind, setKind] = useState<CardKind>(initial?.kind ?? 'basic');
-  const [subjectId, setSubjectId] = useState<string | null>(initial?.subjectId ?? null);
+  const [deckId, setDeckId] = useState<string | null>(initial?.deckId ?? defaultDeckId ?? null);
+  const [withReverse, setWithReverse] = useState(false);
   const [front, setFront] = useState(initial?.front ?? '');
   const [back, setBack] = useState(initial?.back ?? '');
   const [texts, setTexts] = useState<string[]>(() => initialTexts(initial));
@@ -79,6 +88,8 @@ export function CardFormSheet({
   const [revealed, setRevealed] = useState(false);
 
   const basicCheck = checkCard({ front, back });
+  /** Sem baralho escolhido nao da para gravar: o cartao tem que morar em um. */
+  const deckError = revealed && deckId === null ? 'Escolha um baralho.' : null;
   const choiceCheck = checkChoiceCard({ front, texts, correctIndex, explanation });
 
   /*
@@ -114,6 +125,11 @@ export function CardFormSheet({
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
+    if (deckId === null) {
+      setRevealed(true);
+      return;
+    }
+
     if (kind === 'basic') {
       if (basicCheck.status !== 'ok') {
         setRevealed(true);
@@ -121,7 +137,7 @@ export function CardFormSheet({
       }
 
       void onSubmit({
-        subjectId,
+        deckId,
         front: basicCheck.front,
         back: basicCheck.back,
         kind: 'basic',
@@ -129,6 +145,7 @@ export function CardFormSheet({
         correctChoiceId: null,
         shuffleChoices: true,
         explanation: '',
+        withReverse: allowReverse && withReverse,
       });
       return;
     }
@@ -139,7 +156,7 @@ export function CardFormSheet({
     }
 
     void onSubmit({
-      subjectId,
+      deckId,
       front: choiceCheck.front,
       back: choiceCheck.back,
       kind: 'choice',
@@ -147,6 +164,8 @@ export function CardFormSheet({
       correctChoiceId: choiceCheck.correctChoiceId,
       shuffleChoices: shuffle,
       explanation: choiceCheck.explanation,
+      // Inverter uma multipla escolha nao quer dizer nada.
+      withReverse: false,
     });
   }
 
@@ -267,7 +286,17 @@ export function CardFormSheet({
           </>
         ) : null}
 
-        <SubjectChips subjects={subjects} selectedId={subjectId} onSelect={setSubjectId} />
+        {kind === 'basic' && allowReverse ? (
+          <Switch
+            label="Criar também o inverso"
+            description="Dois cartões ligados: um pergunta a frente, o outro o verso. Cada um com o seu próprio agendamento."
+            checked={withReverse}
+            onChange={setWithReverse}
+          />
+        ) : null}
+
+        <DeckChips decks={decks} selectedId={deckId} onSelect={setDeckId} />
+        {deckError ? <p className={styles.error}>{deckError}</p> : null}
 
         <div className={styles.actions}>
           <Button variant="ghost" onClick={onClose}>

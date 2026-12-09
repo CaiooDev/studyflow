@@ -27,6 +27,27 @@ export const NEW_PER_DAY_KEY = 'studyflow.cards.newPerDay';
  */
 export const HELP_SEEN_KEY = 'studyflow.cards.helpSeen';
 
+/**
+ * O ultimo baralho em que a pessoa criou um cartao.
+ *
+ * Fica no aparelho, como as outras preferencias: e sobre o que **esta pessoa,
+ * aqui,** estava fazendo, e sincronizar isso trocaria o baralho escolhido num
+ * celular por causa do outro. Quem le confere se o baralho ainda existe - ele
+ * pode ter sido excluido desde a ultima vez.
+ */
+export const LAST_DECK_KEY = 'studyflow.cards.lastDeck';
+
+export function readLastDeck(decks: readonly { id: string }[]): string | null {
+  const id = readString(LAST_DECK_KEY);
+  if (id === null) return null;
+
+  return decks.some((deck) => deck.id === id) ? id : null;
+}
+
+export function writeLastDeck(deckId: string): void {
+  writeString(LAST_DECK_KEY, deckId);
+}
+
 /** Avisa as outras telas abertas no mesmo app que a preferencia mudou. */
 const CHANGED_EVENT = 'studyflow:cardsettings';
 

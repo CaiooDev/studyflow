@@ -2,14 +2,14 @@ import type { CSSProperties } from 'react';
 import { PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons.tsx';
 import { cardPreview } from '../../domain/cards/text.ts';
 import { describeDue } from '../../domain/cards/scheduler.ts';
-import type { Card, Subject } from '../../domain/types.ts';
+import type { Card, Deck } from '../../domain/types.ts';
 import { CardText } from './CardText.tsx';
 import styles from './CardList.module.css';
 
 interface CardListProps {
   cards: readonly Card[];
-  /** Materias por id, para o ponto colorido e o nome. Vazio esconde a etiqueta. */
-  subjectsById?: ReadonlyMap<string, Subject>;
+  /** Baralhos por id, para o ponto colorido e o nome. Vazio esconde a etiqueta. */
+  decksById?: ReadonlyMap<string, Deck>;
   now: number;
   onEdit: (card: Card) => void;
   onDelete: (card: Card) => void;
@@ -18,11 +18,11 @@ interface CardListProps {
 }
 
 /** Lista de cartoes para gerenciar: ver, editar, reativar e excluir. */
-export function CardList({ cards, subjectsById, now, onEdit, onDelete, onResume }: CardListProps) {
+export function CardList({ cards, decksById, now, onEdit, onDelete, onResume }: CardListProps) {
   return (
     <ul className={styles.list}>
       {cards.map((card) => {
-        const subject = card.subjectId ? subjectsById?.get(card.subjectId) : undefined;
+        const deck = decksById?.get(card.deckId);
         const suspended = card.suspendedAt !== null;
 
         return (
@@ -38,14 +38,14 @@ export function CardList({ cards, subjectsById, now, onEdit, onDelete, onResume 
                 {cardPreview(card.back, 90)}
               </p>
               <p className={styles.meta}>
-                {subject ? (
+                {deck ? (
                   <span className={styles.subject}>
                     <span
                       className={styles.dot}
-                      style={{ '--dot-color': subject.color } as CSSProperties}
+                      style={{ '--dot-color': deck.color } as CSSProperties}
                       aria-hidden="true"
                     />
-                    {subject.name}
+                    {deck.icon === '' ? deck.name : `${deck.icon} ${deck.name}`}
                   </span>
                 ) : null}
                 <span>{describeDue(card, now)}</span>

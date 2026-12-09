@@ -19,7 +19,7 @@ import {
   TrashIcon,
 } from '../../ui/icons.tsx';
 import { useNow } from '../../app/useNow.ts';
-import { useLessons, useSubject, useSubjectCards } from '../../db/hooks.ts';
+import { useDecks, useLessons, useSubject, useSubjectCards } from '../../db/hooks.ts';
 import { deleteSubject, updateSubject } from '../../db/subjects.ts';
 import {
   addLessons,
@@ -32,10 +32,12 @@ import {
 import { hasPendingReviewForLesson, scheduleReviews } from '../../db/reviews.ts';
 import { createCard, deleteCard, restoreCard, resumeCard, updateCard } from '../../db/cards.ts';
 import { computeProgress } from '../../domain/subjects.ts';
+import { decksOfSubject } from '../../domain/decks.ts';
 import { MINUTE_MS } from '../../domain/time.ts';
 import { cardPreview } from '../../domain/cards/text.ts';
 import type { Card as CardRecord } from '../../domain/types.ts';
 import { CardFormSheet } from '../cards/CardFormSheet.tsx';
+import { readLastDeck, writeLastDeck } from '../cards/settings.ts';
 import { CardList } from '../cards/CardList.tsx';
 import { ScheduleReviewSheet } from '../reviews/ScheduleReviewSheet.tsx';
 import { SubjectFormSheet } from './SubjectFormSheet.tsx';
@@ -50,6 +52,7 @@ export function SubjectDetailPage() {
   const subject = useSubject(subjectId);
   const lessons = useLessons(subjectId);
   const cards = useSubjectCards(subjectId);
+  const decks = useDecks();
 
   // Minuto a minuto: o unico motivo de redesenhar e a virada do dia mudar o
   // "Volta amanhã" de cada cartao.
@@ -85,9 +88,18 @@ export function SubjectDetailPage() {
   }, [done]);
 
   // Ainda carregando.
-  if (subject === undefined || lessons === undefined || cards === undefined) {
+  if (
+    subject === undefined ||
+    lessons === undefined ||
+    cards === undefined ||
+    decks === undefined
+  ) {
     return <Page title="Matéria" />;
   }
+
+  const allDecks = decks;
+  const decksById = new Map(allDecks.map((deck) => [deck.id, deck]));
+  const subjectDecks = subject === null ? [] : decksOfSubject(allDecks, subject.id);
 
   // Materia inexistente ou ja excluida.
   if (subject === null) {
@@ -313,6 +325,7 @@ export function SubjectDetailPage() {
       {cards.length > 0 ? (
         <CardList
           cards={cards}
+          decksById={decksById}
           now={now}
           onEdit={setEditingCard}
           onDelete={(card) => {
@@ -436,11 +449,19 @@ export function SubjectDetailPage() {
         <CardFormSheet
           title="Novo cartão"
           submitLabel="Criar"
-          subjects={[subject]}
-          initial={{ subjectId: subject.id }}
+          decks={allDecks}
+          /*
+            O baralho ja vem escolhido: um desta materia, se houver. A lista
+            continua tendo todos - as vezes o cartao que a aula sugeriu pertence
+            a outro baralho, e esconder os outros obrigaria a cancelar e comecar
+            de novo em outra tela.
+          */
+          defaultDeckId={subjectDecks[0]?.id ?? readLastDeck(allDecks)}
+          allowReverse
           onClose={() => setCreatingCard(false)}
           onSubmit={async (values) => {
             await createCard(values);
+            writeLastDeck(values.deckId);
             setCreatingCard(false);
           }}
         />
@@ -450,7 +471,7 @@ export function SubjectDetailPage() {
         <CardFormSheet
           title="Editar cartão"
           submitLabel="Salvar"
-          subjects={[subject]}
+          decks={allDecks}
           initial={editingCard}
           onClose={() => setEditingCard(null)}
           onSubmit={async (values) => {

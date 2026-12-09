@@ -15,7 +15,6 @@ import {
   useSessionsWithSubject,
   useSubjectsWithProgress,
 } from '../../db/hooks.ts';
-import { useCardSettings } from '../cards/settings.ts';
 import { startTimer } from '../../db/timer.ts';
 import { toggleLesson } from '../../db/lessons.ts';
 import { completeReview, createPlanItem, removeReview, reopenReview } from '../../db/reviews.ts';
@@ -107,8 +106,7 @@ export function TodayPage() {
    * Cartoes vencendo hoje. A conta e sempre de hoje, mesmo olhando outro dia
    * do calendario: cartao nao e tarefa marcada numa data: ele vence e espera.
    */
-  const cardSettings = useCardSettings();
-  const cardQueue = useCardQueue(cardSettings.newPerDay, startOfDay(now));
+  const cardQueue = useCardQueue(startOfDay(now));
 
   const settings = <IconButton label="Ajustes" to="/ajustes" icon={<SettingsIcon />} />;
 
