@@ -292,3 +292,27 @@ export function SunriseIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Setas para fora: entrar na tela cheia. */
+export function ExpandIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 4H4v5" />
+      <path d="M15 4h5v5" />
+      <path d="M15 20h5v-5" />
+      <path d="M9 20H4v-5" />
+    </Icon>
+  );
+}
+
+/** Setas para dentro: sair da tela cheia. */
+export function CollapseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9h5V4" />
+      <path d="M20 9h-5V4" />
+      <path d="M20 15h-5v5" />
+      <path d="M4 15h5v5" />
+    </Icon>
+  );
+}
