@@ -456,6 +456,48 @@ O progresso de uma matéria é **calculado** (aulas concluídas / total de aulas
   instalados (os cartões antigos têm que aparecer nos baralhos certos), importar um TSV com três
   baralhos, revisar só um deles e o botão 🔊 no iPhone.
 
+- 2026-12-16 — **Cronômetro: temporizador, tela cheia e o visor sem cursor de texto** (pedido fora da
+  trilha das etapas). O visor virou componente (`TimerDisplay`), usado pela aba e pela tela cheia;
+  novo modo **Temporizador** com durações de um toque e ajuste de h/min/s (`DurationPicker`), anel
+  de progresso em SVG próprio (`TimerDial`), **tela cheia** com Esc e Fullscreen API opcional, e
+  bipe de fim gerado pela Web Audio API, desligável em Ajustes. Dexie na versão 10 (`mode` e
+  `targetMs` no `activeTimer`, que continua **só local**). 650 testes (eram 584).
+- 2026-12-16 — **Decisões técnicas dessas três mudanças.**
+  **O regressivo não é um segundo cronômetro.** `mode` e `targetMs` entraram no mesmo registro, e o
+  que falta é `targetMs` menos o tempo decorrido: a contagem continua saindo de `segments` +
+  `currentStart`, então tela bloqueada e app fechado se comportam igual nos dois modos. Como o
+  `activeTimer` nunca sincroniza, não houve coluna nova no Postgres nem no backup.
+  **O teto do temporizador mora no `closeTimer`**, e não na tela: um celular esquecido duas horas no
+  bolso com 25 min marcados grava 25 min. Estando na função que fecha os trechos, o limite vale
+  também no aviso de sessão esquecida e em qualquer caminho futuro. O texto do botão ("Finalizar ·
+  25min") sai desse mesmo corte, então a tela nunca promete mais do que vai ser gravado.
+  **O temporizador não finaliza sozinho**: nada roda em segundo plano no iPhone. Ao voltar, ele diz
+  "Tempo esgotado" e oferece três saídas — finalizar, **continuar estudando** (vira cronômetro,
+  fechando o trecho no alvo e abrindo outro agora, para a espera não virar estudo) ou descartar.
+  **Trocar de modo só com o cronômetro zerado.** No meio de uma sessão, qualquer resposta para "e o
+  tempo que já passou?" seria uma pegadinha, então o seletor some enquanto há sessão.
+  **O bipe é gerado na hora** (dois tons de oscilador), sem arquivo de som no pacote. O iPhone só
+  deixa tocar áudio a partir de um toque: por isso o contexto de áudio nasce no toque em "Iniciar"
+  (`primeAlarm`), e não 25 minutos depois. Ele não toca com o app atrás nem mais de 5 s depois do
+  zero — voltar ao app meia hora depois e levar um apito só assustaria.
+  **O cursor de texto no visor** era `cursor: text` com seleção: nenhum elemento do app tinha
+  `user-select: none`. Agora os botões (no `global.css`) e o visor inteiro não se selecionam, e
+  `input`/`textarea` voltam a aceitar seleção explicitamente, porque a regra é herdada. Os dígitos
+  são `aria-hidden` dentro de um `role="timer"` com rótulo em português: lidos a cada 500 ms, eles
+  fariam o leitor de tela falar sem parar.
+  **A tela cheia é um overlay desta mesma tela, não uma rota.** Sair dela não pode mexer no
+  cronômetro, e com uma rota o botão "voltar" do aparelho entraria na conversa. A Fullscreen API é
+  pedida por cima disso, dentro de `try`, só para sumir com a barra do navegador onde ela existe —
+  no iPhone ela não existe para elementos, e o overlay já faz o serviço sozinho.
+  **O anel é SVG próprio** com `pathLength="100"` (o traço vira porcentagem direta, sem a conta de
+  2·π·r). O `ui/ProgressRing` não serviu porque o tamanho dele é fixo em pixels e o visor da tela
+  cheia cresce com a tela.
+  **Os botões de menos e mais ficam em cima e embaixo** de cada número da duração: três campos com
+  seis botões de 44 px lado a lado não cabem na largura de um celular.
+- 2026-12-16 — **Falta testar em aparelho real:** o temporizador com a tela bloqueada (zerar com o
+  celular no bolso e conferir que grava só a duração escolhida), o bipe no iPhone depois do toque em
+  "Iniciar" e a tela cheia no app instalado (iPhone e Android).
+
 - **Próximo passo:** o Caio cria o projeto no Supabase seguindo `supabase/README.md` (SQL,
   _Confirm email_ desligado, `.env` e as variáveis no Cloudflare) — o `schema.sql` já inclui as
   tabelas `decks`, `cards` e `review_logs`, e rodar o arquivo inteiro de novo é seguro. Com isso, testar o

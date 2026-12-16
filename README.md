@@ -50,6 +50,13 @@ não no `npm run dev`.
 - **Cronômetro** com pausar e retomar, matéria opcional, histórico por dia e registro de sessões
   feitas longe do app. O tempo sai de instantes gravados, não de contagem na tela: bloquear o
   celular não atrapalha.
+- **Temporizador** (contagem regressiva) no mesmo lugar, com durações de um toque (5 min a 1 h, o
+  Pomodoro de 25 incluído) ou ajuste de horas, minutos e segundos. Quando zera, um bipe curto (que
+  dá para desligar em Ajustes) e três saídas: finalizar, **continuar estudando** como cronômetro ou
+  descartar. O tempo gravado nunca passa da duração escolhida, mesmo que o celular fique esquecido
+  no bolso.
+- **Tela cheia** no cronômetro e no temporizador: só o mostrador e os controles essenciais, sem a
+  barra de abas em volta. Esc sai, no computador.
 - **Hoje e Estatísticas**: tempo do dia, dos últimos 7 dias e total, número de sessões, gráfico da
   semana e tempo por matéria. Sessão que passa da meia-noite conta metade em cada dia.
 - **Questões resolvidas** por sessão: total, acertos e o aproveitamento calculado na hora, com uma
