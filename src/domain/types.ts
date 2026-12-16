@@ -299,6 +299,15 @@ export interface ReviewLog extends SyncableRecord {
 export const ACTIVE_TIMER_ID = 'active';
 
 /**
+ * Jeito de marcar o tempo.
+ *
+ * `stopwatch` conta para frente, sem fim. `countdown` conta para tras a partir
+ * de `targetMs`. Os dois guardam exatamente os mesmos instantes: o regressivo
+ * e so o alvo menos o tempo decorrido.
+ */
+export type TimerMode = 'stopwatch' | 'countdown';
+
+/**
  * Cronometro em andamento.
  *
  * **Nunca sincroniza**: e o estado de um aparelho especifico. Quando a sessao
@@ -312,6 +321,9 @@ export interface ActiveTimer {
   /** Instante em que o trecho atual comecou, ou null quando esta pausado. */
   currentStart: number | null;
   status: 'running' | 'paused';
+  mode: TimerMode;
+  /** Duracao escolhida no temporizador. Sempre null no cronometro. */
+  targetMs: number | null;
   updatedAt: number;
 }
 

@@ -4,7 +4,12 @@ import { ACTIVE_TIMER_ID } from './types.ts';
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from './time.ts';
 import {
   closeTimer,
+  continueAsStopwatch,
+  countdownEndsAt,
+  countdownRatio,
   createTimer,
+  isCountdown,
+  isCountdownFinished,
   isStaleTimer,
   normalizeSegments,
   pauseTimer,
@@ -14,7 +19,9 @@ import {
   setTimerSubject,
   STALE_AFTER_MS,
   suggestedEnd,
+  timerDisplayMs,
   timerElapsed,
+  timerRemaining,
   timerStartedAt,
   validateManualSession,
 } from './timer.ts';
@@ -29,6 +36,8 @@ function timer(partial: Partial<ActiveTimer> = {}): ActiveTimer {
     segments: [],
     currentStart: null,
     status: 'paused',
+    mode: 'stopwatch',
+    targetMs: null,
     updatedAt: T0,
     ...partial,
   };
@@ -293,5 +302,201 @@ describe('validateManualSession', () => {
 
   it('aceita exatamente um segundo', () => {
     expect(validateManualSession({ start: T0, end: T0 + SECOND_MS, now })).toBeNull();
+  });
+});
+
+// ------------------------------------------------------------ temporizador
+
+/** Temporizador de 25 min rodando desde T0. */
+function countdown(partial: Partial<ActiveTimer> = {}): ActiveTimer {
+  return timer({
+    mode: 'countdown',
+    targetMs: 25 * MINUTE_MS,
+    currentStart: T0,
+    status: 'running',
+    ...partial,
+  });
+}
+
+describe('isCountdown', () => {
+  it('o cronometro comum nao e temporizador', () => {
+    expect(isCountdown(timer())).toBe(false);
+  });
+
+  it('modo regressivo sem alvo nao conta', () => {
+    expect(isCountdown(timer({ mode: 'countdown', targetMs: null }))).toBe(false);
+  });
+
+  it('modo regressivo com alvo conta', () => {
+    expect(isCountdown(countdown())).toBe(true);
+  });
+});
+
+describe('timerRemaining', () => {
+  it('conta para tras a partir do alvo', () => {
+    expect(timerRemaining(countdown(), T0 + 10 * MINUTE_MS)).toBe(15 * MINUTE_MS);
+  });
+
+  it('para no zero quando o alvo passa', () => {
+    expect(timerRemaining(countdown(), T0 + 2 * HOUR_MS)).toBe(0);
+  });
+
+  it('pausado, o que falta congela', () => {
+    const paused = pauseTimer(countdown(), T0 + 5 * MINUTE_MS);
+
+    expect(timerRemaining(paused, T0 + 3 * HOUR_MS)).toBe(20 * MINUTE_MS);
+  });
+
+  it('soma os trechos ja fechados', () => {
+    const resumed = resumeTimer(pauseTimer(countdown(), T0 + 5 * MINUTE_MS), T0 + HOUR_MS);
+
+    expect(timerRemaining(resumed, T0 + HOUR_MS + 5 * MINUTE_MS)).toBe(15 * MINUTE_MS);
+  });
+
+  it('no cronometro comum nao ha o que faltar', () => {
+    expect(timerRemaining(timer({ currentStart: T0, status: 'running' }), T0 + MINUTE_MS)).toBe(0);
+  });
+
+  it('relogio do aparelho para tras nao cria tempo', () => {
+    expect(timerRemaining(countdown(), T0 - HOUR_MS)).toBe(25 * MINUTE_MS);
+  });
+});
+
+describe('isCountdownFinished', () => {
+  it('ainda rodando, nao terminou', () => {
+    expect(isCountdownFinished(countdown(), T0 + 24 * MINUTE_MS)).toBe(false);
+  });
+
+  it('no instante exato do alvo, terminou', () => {
+    expect(isCountdownFinished(countdown(), T0 + 25 * MINUTE_MS)).toBe(true);
+  });
+
+  it('o cronometro comum nunca termina sozinho', () => {
+    expect(
+      isCountdownFinished(timer({ currentStart: T0, status: 'running' }), T0 + 9 * HOUR_MS),
+    ).toBe(false);
+  });
+});
+
+describe('countdownEndsAt', () => {
+  it('rodando, e o inicio mais o que falta', () => {
+    expect(countdownEndsAt(countdown())).toBe(T0 + 25 * MINUTE_MS);
+  });
+
+  it('depois de uma pausa, desconta o que ja passou', () => {
+    const resumed = resumeTimer(pauseTimer(countdown(), T0 + 10 * MINUTE_MS), T0 + HOUR_MS);
+
+    expect(countdownEndsAt(resumed)).toBe(T0 + HOUR_MS + 15 * MINUTE_MS);
+  });
+
+  it('pausado nao tem fim marcado', () => {
+    expect(countdownEndsAt(pauseTimer(countdown(), T0 + MINUTE_MS))).toBeNull();
+  });
+
+  it('o cronometro comum nao tem fim', () => {
+    expect(countdownEndsAt(timer({ currentStart: T0, status: 'running' }))).toBeNull();
+  });
+});
+
+describe('countdownRatio', () => {
+  it('comeca em zero', () => {
+    expect(countdownRatio(countdown(), T0)).toBe(0);
+  });
+
+  it('na metade do alvo vale meio', () => {
+    expect(countdownRatio(countdown(), T0 + 12.5 * MINUTE_MS)).toBeCloseTo(0.5);
+  });
+
+  it('nao passa de um, mesmo muito depois', () => {
+    expect(countdownRatio(countdown(), T0 + 5 * HOUR_MS)).toBe(1);
+  });
+
+  it('o cronometro comum nao tem anel', () => {
+    expect(countdownRatio(timer({ currentStart: T0, status: 'running' }), T0 + HOUR_MS)).toBe(0);
+  });
+});
+
+describe('timerDisplayMs', () => {
+  it('cronometro mostra o tempo decorrido', () => {
+    const running = timer({ currentStart: T0, status: 'running' });
+
+    expect(timerDisplayMs(running, T0 + 3 * MINUTE_MS)).toBe(3 * MINUTE_MS);
+  });
+
+  it('temporizador mostra o que falta', () => {
+    expect(timerDisplayMs(countdown(), T0 + 3 * MINUTE_MS)).toBe(22 * MINUTE_MS);
+  });
+});
+
+describe('closeTimer no temporizador', () => {
+  it('nao grava alem do alvo, mesmo voltando horas depois', () => {
+    const segments = closeTimer(countdown(), T0 + 3 * HOUR_MS);
+
+    expect(segmentsDuration(segments)).toBe(25 * MINUTE_MS);
+    expect(segments[0]?.end).toBe(T0 + 25 * MINUTE_MS);
+  });
+
+  it('finalizar antes do alvo grava so o que passou', () => {
+    expect(segmentsDuration(closeTimer(countdown(), T0 + 10 * MINUTE_MS))).toBe(10 * MINUTE_MS);
+  });
+
+  it('o cronometro comum nao tem teto', () => {
+    const running = timer({ currentStart: T0, status: 'running' });
+
+    expect(segmentsDuration(closeTimer(running, T0 + 3 * HOUR_MS))).toBe(3 * HOUR_MS);
+  });
+});
+
+describe('continueAsStopwatch', () => {
+  it('vira cronometro sem alvo', () => {
+    const next = continueAsStopwatch(countdown(), T0 + 2 * HOUR_MS);
+
+    expect(next.mode).toBe('stopwatch');
+    expect(next.targetMs).toBeNull();
+  });
+
+  it('guarda o tempo ate o alvo e nao a espera', () => {
+    const next = continueAsStopwatch(countdown(), T0 + 2 * HOUR_MS);
+
+    expect(segmentsDuration(next.segments)).toBe(25 * MINUTE_MS);
+    expect(next.currentStart).toBe(T0 + 2 * HOUR_MS);
+    expect(timerElapsed(next, T0 + 2 * HOUR_MS + MINUTE_MS)).toBe(26 * MINUTE_MS);
+  });
+
+  it('pausado continua pausado', () => {
+    const paused = pauseTimer(countdown(), T0 + 5 * MINUTE_MS);
+    const next = continueAsStopwatch(paused, T0 + HOUR_MS);
+
+    expect(next.status).toBe('paused');
+    expect(next.currentStart).toBeNull();
+    expect(timerElapsed(next, T0 + 2 * HOUR_MS)).toBe(5 * MINUTE_MS);
+  });
+
+  it('nao mexe num cronometro comum', () => {
+    const running = timer({ currentStart: T0, status: 'running' });
+
+    expect(continueAsStopwatch(running, T0 + HOUR_MS)).toBe(running);
+  });
+});
+
+describe('createTimer com modo', () => {
+  it('sem opcoes, e cronometro comum', () => {
+    const created = createTimer(null, T0);
+
+    expect(created.mode).toBe('stopwatch');
+    expect(created.targetMs).toBeNull();
+  });
+
+  it('guarda o alvo do temporizador', () => {
+    const created = createTimer(null, T0, { mode: 'countdown', targetMs: 25 * MINUTE_MS });
+
+    expect(created.mode).toBe('countdown');
+    expect(created.targetMs).toBe(25 * MINUTE_MS);
+  });
+
+  it('cronometro comum ignora o alvo', () => {
+    const created = createTimer(null, T0, { mode: 'stopwatch', targetMs: 25 * MINUTE_MS });
+
+    expect(created.targetMs).toBeNull();
   });
 });

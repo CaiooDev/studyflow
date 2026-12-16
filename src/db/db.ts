@@ -170,6 +170,32 @@ export class StudyFlowDatabase extends Dexie {
         cards: 'id, deckId, due, state, updatedAt, [state+due]',
       })
       .upgrade((tx) => seedDecks(tx));
+
+    /*
+     * Versao 10: modo do cronometro (progressivo ou regressivo) e a duracao
+     * escolhida no temporizador.
+     *
+     * A forma da tabela nao muda - `activeTimer` e um registro so, achado pelo
+     * id. O `upgrade` existe porque o registro que estiver gravado agora (uma
+     * sessao em andamento no meio da atualizacao) precisa ganhar os campos.
+     * Cronometro antigo e sempre progressivo e sem alvo.
+     *
+     * Nada disso vai para a nuvem nem para o backup: o `activeTimer` **nunca**
+     * sincroniza, entao nao ha coluna nova no Postgres.
+     */
+    this.version(10)
+      .stores({
+        activeTimer: 'id',
+      })
+      .upgrade((tx) =>
+        tx
+          .table<Record<string, unknown>>('activeTimer')
+          .toCollection()
+          .modify((timer) => {
+            timer.mode ??= 'stopwatch';
+            timer.targetMs ??= null;
+          }),
+      );
   }
 }
 

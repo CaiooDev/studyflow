@@ -8,10 +8,11 @@
  */
 import { db } from './db.ts';
 import { now } from './ids.ts';
-import type { ActiveTimer } from '../domain/types.ts';
+import type { ActiveTimer, TimerMode } from '../domain/types.ts';
 import { ACTIVE_TIMER_ID } from '../domain/types.ts';
 import {
   closeTimer,
+  continueAsStopwatch,
   createTimer,
   pauseTimer,
   resumeTimer,
@@ -23,15 +24,23 @@ export async function getActiveTimer(): Promise<ActiveTimer | undefined> {
   return db.activeTimer.get(ACTIVE_TIMER_ID);
 }
 
-/** Comeca uma sessao. Se ja houver uma em andamento, ela e mantida. */
-export async function startTimer(subjectId: string | null): Promise<void> {
+/**
+ * Comeca uma sessao. Se ja houver uma em andamento, ela e mantida.
+ *
+ * `mode` e `targetMs` so entram aqui, no comeco: trocar de modo no meio de uma
+ * sessao deixaria sem resposta o que fazer com o tempo que ja passou.
+ */
+export async function startTimer(
+  subjectId: string | null,
+  options: { mode?: TimerMode; targetMs?: number | null } = {},
+): Promise<void> {
   const at = now();
 
   await db.transaction('rw', db.activeTimer, async () => {
     const current = await db.activeTimer.get(ACTIVE_TIMER_ID);
     if (current) return;
 
-    await db.activeTimer.put(createTimer(subjectId, at));
+    await db.activeTimer.put(createTimer(subjectId, at, options));
   });
 }
 
@@ -99,6 +108,21 @@ export async function finish(endAt?: number): Promise<string | null> {
 /** Joga a sessao fora sem guardar no historico. */
 export async function discard(): Promise<void> {
   await db.activeTimer.delete(ACTIVE_TIMER_ID);
+}
+
+/**
+ * "Continuar estudando" depois que o temporizador zerou: a sessao segue como
+ * cronometro comum, sem perder o tempo ja marcado e sem contar a espera.
+ */
+export async function continueStudying(): Promise<void> {
+  const at = now();
+
+  await db.transaction('rw', db.activeTimer, async () => {
+    const current = await db.activeTimer.get(ACTIVE_TIMER_ID);
+    if (!current) return;
+
+    await db.activeTimer.put(continueAsStopwatch(current, at));
+  });
 }
 
 /**
