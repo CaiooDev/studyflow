@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useNow } from '../../app/useNow.ts';
 import { useActiveTimer, useSubjectsWithProgress } from '../../db/hooks.ts';
 import { pause, resume } from '../../db/timer.ts';
-import { timerElapsed } from '../../domain/timer.ts';
+import { isCountdownFinished, timerDisplayMs } from '../../domain/timer.ts';
 import { formatClock } from '../../domain/time.ts';
 import { PauseIcon, PlayIcon } from '../../ui/icons.tsx';
 import styles from './MiniTimer.module.css';
@@ -23,6 +23,7 @@ export function MiniTimer() {
   if (!timer || location.pathname === '/cronometro') return null;
 
   const subject = subjects?.find((item) => item.subject.id === timer.subjectId)?.subject ?? null;
+  const done = isCountdownFinished(timer, now);
 
   return (
     <div className={styles.bar}>
@@ -32,9 +33,11 @@ export function MiniTimer() {
           style={subject ? ({ '--dot-color': subject.color } as CSSProperties) : undefined}
           aria-hidden="true"
         />
-        <span className={styles.time}>{formatClock(timerElapsed(timer, now))}</span>
+        {/* No temporizador a barrinha mostra o que falta, igual ao visor da
+            aba: dois numeros diferentes para a mesma sessao confundiriam. */}
+        <span className={styles.time}>{formatClock(timerDisplayMs(timer, now))}</span>
         <span className={styles.subject}>
-          {subject ? subject.name : running ? 'Em andamento' : 'Pausado'}
+          {done ? 'Tempo esgotado' : subject ? subject.name : running ? 'Em andamento' : 'Pausado'}
         </span>
       </Link>
 
