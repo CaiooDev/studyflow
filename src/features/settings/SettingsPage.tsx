@@ -8,6 +8,7 @@ import { ChevronRightIcon } from '../../ui/icons.tsx';
 import { APP_VERSION } from '../../app/version.ts';
 import { useTheme } from '../../app/useTheme.ts';
 import { THEME_OPTIONS } from '../../app/theme.ts';
+import { TimerSettingsCard } from '../timer/TimerSettingsCard.tsx';
 import { SyncCard } from '../sync/SyncCard.tsx';
 import { CardSettingsCard } from '../cards/CardSettingsCard.tsx';
 import { TsvCard } from '../cards/TsvCard.tsx';
@@ -37,6 +38,8 @@ export function SettingsPage() {
           seu celular estiver assim.
         </p>
       </Card>
+
+      <TimerSettingsCard />
 
       <CardSettingsCard />
 
