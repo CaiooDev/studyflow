@@ -79,6 +79,24 @@ button {
   cursor: pointer;
   /* iOS tira o destaque cinza do toque. */
   -webkit-tap-highlight-color: transparent;
+  /*
+   * O texto de um botao nao se seleciona: o toque duplo rapido em "Pausar"
+   * marcava a palavra, e no iPhone o toque longo abria o balao de "Copiar".
+   * Num app isso nunca e util - o que se quer do botao e o toque.
+   */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/*
+ * Onde se digita de verdade, a selecao volta: copiar e colar precisa existir
+ * no campo de texto, e `user-select` e herdado.
+ */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 a {
