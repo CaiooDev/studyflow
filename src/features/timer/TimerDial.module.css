@@ -1,0 +1,23 @@
+.dial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* O traco comeca no topo, e nao na direita. */
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.track {
+  stroke: var(--border);
+}
+
+.value {
+  stroke: var(--dial-color, var(--accent));
+  /*
+   * A transicao do traco e curta de proposito: o anel anda a cada redesenho
+   * (duas vezes por segundo), entao uma transicao longa deixaria o anel sempre
+   * atrasado em relacao aos numeros.
+   */
+  transition: stroke-dashoffset var(--duration-fast) linear;
+}
